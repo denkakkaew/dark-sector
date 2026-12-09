@@ -36,6 +36,16 @@ func test_the_defaults_are_the_agreed_reading_times() -> void:
 	assert_float(config.get_float("timing", "quiz_auto_advance_seconds")).is_equal(0.0)
 	assert_int(config.get_int("timing", "briefing_countdown_seconds")).is_equal(5)
 	assert_int(config.get_int("timing", "quiz_countdown_seconds")).is_equal(3)
+	# Off: the quiz draws at random unless a dev asks for a seed.
+	assert_int(config.get_int("testing", "quiz_seed")).is_equal(0)
+
+
+func test_a_dev_seed_can_be_set_and_turned_off() -> void:
+	var config := _config()
+	config.set_value("testing", "quiz_seed", 42)
+	assert_int(config.get_int("testing", "quiz_seed")).is_equal(42)
+	config.set_value("testing", "quiz_seed", 0)
+	assert_int(config.get_int("testing", "quiz_seed")).is_equal(0)
 
 
 func test_every_setting_is_documented_and_its_default_in_range() -> void:

@@ -46,6 +46,14 @@ func _ready() -> void:
 		GameState.scene_index = int(OS.get_environment("SHOOT_SCENE"))
 	if OS.has_environment("SHOOT_NAME"):
 		GameState.player_name = OS.get_environment("SHOOT_NAME")
+	# Which of the scene's facts (0-4), and the answers' order as the quiz
+	# would deal it: SHOOT_ORDER=2,0,1 puts the third authored answer first.
+	# Without them it is fact 0, answers as authored.
+	if OS.has_environment("SHOOT_VARIANT"):
+		GameState.quiz_variant = int(OS.get_environment("SHOOT_VARIANT"))
+	if OS.has_environment("SHOOT_ORDER"):
+		GameState.quiz_answer_order = PackedInt32Array(
+				Array(OS.get_environment("SHOOT_ORDER").split(",")).map(func(s): return int(s)))
 	var screen: Node = load(scene_path).instantiate()
 	viewport.add_child(screen)
 	if args.size() > 4:

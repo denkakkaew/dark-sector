@@ -22,8 +22,8 @@ var _saved := {}
 
 
 func before_test() -> void:
-	for key in ["scene_index", "quiz_variant", "score", "energy", "quiz_correct_count",
-			"quiz_total_count"]:
+	for key in ["scene_index", "quiz_variant", "quiz_answer_order", "score", "energy",
+			"quiz_correct_count", "quiz_total_count"]:
 		_saved[key] = GameState.get(key)
 
 
@@ -34,10 +34,12 @@ func after_test() -> void:
 
 
 ## A quiz for `scene`, on `variant`, with its own clock stopped so the tests
-## drive it, and kept from leaving the test runner.
-func _quiz(scene: int = 1, variant: int = 0) -> Control:
+## drive it, and kept from leaving the test runner. The answers come in `order`
+## (indices into the authored answers); empty means as authored.
+func _quiz(scene: int = 1, variant: int = 0, order := PackedInt32Array()) -> Control:
 	GameState.scene_index = scene
 	GameState.quiz_variant = variant
+	GameState.quiz_answer_order = order
 	var screen: Control = auto_free(load(QUIZ).instantiate())
 	screen.launch_target = func() -> void: pass
 	add_child(screen)
@@ -80,6 +82,21 @@ func test_every_part_of_the_quiz_is_there() -> void:
 	for path in BLOCKS:
 		assert_bool(screen.get_node(path).is_visible_in_tree()).override_failure_message(
 			"%s is hidden" % path).is_true()
+
+
+func test_a_shuffled_answer_order_shows_on_the_pills() -> void:
+	# Ticket 17: the answers come in the order GameState dealt, and the right
+	# one is still the one that turns green and scores.
+	GameState.reset_campaign()
+	var authored := CampaignData.quiz(3, 0)
+	var order := PackedInt32Array([2, 0, 1])
+	var screen := await _quiz(3, 0, order)
+	for slot in 3:
+		assert_str(_answer(screen, slot).text).is_equal(authored["answers"][order[slot]])
+	var right_slot := Array(order).find(int(authored["correct"]))
+	screen.press_answer(right_slot)
+	assert_int(GameState.quiz_correct_count).is_equal(1)
+	assert_str(String(_answer(screen, right_slot).theme_type_variation)).is_equal("AnswerRight")
 
 
 func test_it_asks_about_the_fact_the_briefing_showed() -> void:

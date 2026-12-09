@@ -10,9 +10,14 @@ extends RefCounted
 ## in from `planning/STORYBOARD.md` so Phases 6–7 are wiring rather than writing.
 ##
 ## Each scene carries a **pool** of quiz variants rather than a single question,
-## and one is drawn per scene per run (see `random_quiz_variant()`). A kiosk gets
-## played over and over by the same kids, and a fact they have already been shown
-## teaches nothing the second time.
+## and one is dealt per scene per run (see `GameState.roll_quiz_variant()`, which
+## deals each scene's pool as a shuffled deck and shuffles the answers too). A
+## kiosk gets played over and over by the same kids, and a fact they have already
+## been shown teaches nothing the second time.
+##
+## The bank was audited against NASA pages for tracker ticket 16; the inventory,
+## the sources and every wording change are in the tracker workbook's
+## "Question Bank" sheet. Change a fact there and here together.
 ##
 ## Scene indices are **1-based** everywhere (ด่าน 1·ISS … ด่าน 4·โลก) to
 ## match the HUD; use `scene()` / `wave()` rather than indexing `SCENES` directly.
@@ -118,7 +123,7 @@ const SCENES: Array = [
 				"correct": 2,
 			},
 			{
-				"fact": "ISS ใช้พลังงานจากแสงอาทิตย์ล้วน ๆ ปีกแผงโซลาร์เซลล์ยักษ์ทั้งแปดแผงเปลี่ยนแสงเป็นไฟฟ้าทั้งหมดที่สถานีต้องใช้",
+				"fact": "ISS ใช้พลังงานจากแสงอาทิตย์ล้วน ๆ ปีกแผงโซลาร์เซลล์ยักษ์แปดแผงเปลี่ยนแสงเป็นไฟฟ้าส่วนใหญ่ที่สถานีต้องใช้",
 				"question": "ISS ได้ไฟฟ้ามาจากไหน?",
 				"answers": ["จากแผงโซลาร์เซลล์ยักษ์", "จากสายไฟยาวมากที่ต่อลงมาจากโลก", "จากเครื่องยนต์น้ำมัน"],
 				"correct": 0,
@@ -194,7 +199,7 @@ const SCENES: Array = [
 			{
 				"fact": "ดวงจันทร์หมุนรอบตัวเองหนึ่งรอบพอดีกับที่โคจรรอบโลกหนึ่งรอบ หน้าเดิมจึงหันมาทางเราเสมอ ไม่มีใครเห็นด้านไกลของมันเลยจนถึงปี 1959!",
 				"question": "ทำไมเราถึงเห็นดวงจันทร์ด้านเดิมเสมอ?",
-				"answers": ["เพราะมันอยู่นิ่ง ไม่หมุนเลย", "เพราะมันหมุนรอบตัวเองหนึ่งรอบต่อการโคจรรอบโลกหนึ่งรอบ", "เพราะอีกด้านหนึ่งมองไม่เห็น"],
+				"answers": ["เพราะมันอยู่นิ่ง ไม่หมุนรอบตัว\u2060เองเลย", "เพราะมันหมุนรอบตัว\u2060เองพอดีกับรอบที่โคจร", "เพราะอีกด้านหนึ่งมืดจนมองไม่เห็น"],
 				"correct": 1,
 			},
 			{
@@ -503,23 +508,6 @@ static func quiz_count(index: int) -> int:
 static func quiz(index: int, variant: int) -> Dictionary:
 	var pool: Array = scene(index)["quiz"]
 	return pool[clampi(variant, 0, pool.size() - 1)]
-
-
-## A fresh variant for a scene, avoiding `previous` where the pool allows it.
-##
-## The avoidance is the point on a kiosk: the same child plays three runs in a
-## row, and drawing them the fact they were shown five minutes ago wastes the
-## one screen in the scene that is actually teaching something.
-static func random_quiz_variant(index: int, previous: int = -1) -> int:
-	var pool_size := quiz_count(index)
-	if pool_size <= 1:
-		return 0
-	var picked := randi() % pool_size
-	if picked == previous:
-		# One step along rather than re-rolling: a re-roll can land on `previous`
-		# again, and this keeps every other variant equally likely.
-		picked = (picked + 1 + randi() % (pool_size - 1)) % pool_size
-	return picked
 
 
 ## The order a scene's wave arrives in: one entry per spawn, true where an ore

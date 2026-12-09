@@ -50,6 +50,12 @@ const DEFAULTS := {
 			"doc": "The countdown from NEXT into the battle. 0 goes straight in.",
 		},
 	},
+	"testing": {
+		"quiz_seed": {
+			"default": 0, "min": 1, "max": 2147483647, "off": true,
+			"doc": "Seed for the quiz draw, so a dev session replays the same questions. Debug builds only; 0 = random.",
+		},
+	},
 }
 
 ## The live values, section -> key -> value.

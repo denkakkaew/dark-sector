@@ -46,6 +46,10 @@ var scene_index: int = 1
 ## fact card and the quiz both have to be showing the same one: the question is
 ## about the fact the card taught.
 var quiz_variant: int = 0
+## The order this scene's answers are shown in, as indices into the authored
+## `answers` (ticket 17): dealt with the variant, so a returning child doesn't find
+## the right answer in the same slot. Empty means the authored order.
+var quiz_answer_order: PackedInt32Array = []
 var player_name: String = ""
 
 enum Difficulty { EASY, MEDIUM, HARD }
@@ -63,11 +67,25 @@ var scene_running: bool = false
 ## it belongs to the kiosk rather than to the run, and its whole job is to stop
 ## the next run repeating the fact this one just showed.
 var _last_quiz_variant: Dictionary = {}
+## Each scene's deck: the variants still to deal before any repeats (ticket 17),
+## keyed by scene index. Kiosk memory, like `_last_quiz_variant`: five runs in a
+## row see five different facts in every scene.
+var _quiz_decks: Dictionary = {}
+## The one random source every quiz draw uses — variants and answer orders — so a
+## single seed (`seed_quiz_draw()`) reproduces a whole session in tests.
+var _quiz_rng := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	_quiz_rng.randomize()
 
 
 func _ready() -> void:
 	# The timer must not tick while the game-over overlay has the tree paused.
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	var seed_value := dev_quiz_seed(Config.get_int("testing", "quiz_seed"), OS.is_debug_build())
+	if seed_value != 0:
+		seed_quiz_draw(seed_value)
 
 
 func _process(delta: float) -> void:
@@ -95,6 +113,7 @@ func reset_campaign() -> void:
 	scene_time_left = 0.0
 	scene_index = 1
 	quiz_variant = 0
+	quiz_answer_order = []
 	scene_running = false
 	score_changed.emit(score)
 	energy_changed.emit(energy, MAX_ENERGY)
@@ -138,22 +157,78 @@ func scene_name() -> String:
 	return CampaignData.scene_name(scene_index)
 
 
-## Draw this scene's fact and question out of its pool. Called once per scene, by
-## the router on the way into the briefing — the briefing shows the fact and the
-## quiz asks about it, so the pick has to be made before either screen loads and
-## then held still until the next scene.
+## Draw this scene's fact and question out of its pool, and the order its answers
+## will be shown in. Called once per scene, by the router on the way into the
+## briefing — the briefing shows the fact and the quiz asks about it, so the pick
+## has to be made before either screen loads and then held still until the next
+## scene.
+##
+## Dealt from a shuffled deck per scene (ticket 17): every variant comes up once
+## before any comes up twice, and a fresh deck never opens with the variant the
+## last one ended on, so the same fact is never shown twice in a row.
 func roll_quiz_variant() -> int:
-	quiz_variant = CampaignData.random_quiz_variant(
-		scene_index, _last_quiz_variant.get(scene_index, -1)
-	)
+	var deck: Array = _quiz_decks.get(scene_index, [])
+	if deck.is_empty():
+		deck = _new_deck(CampaignData.quiz_count(scene_index), _last_quiz_variant.get(scene_index, -1))
+	quiz_variant = deck.pop_front()
+	_quiz_decks[scene_index] = deck
 	_last_quiz_variant[scene_index] = quiz_variant
+	quiz_answer_order = PackedInt32Array(_shuffled(range(CampaignData.quiz(scene_index, quiz_variant)["answers"].size())))
 	return quiz_variant
 
 
+## Seed every quiz draw from here on, so a test or a dev run can replay a session.
+func seed_quiz_draw(seed_value: int) -> void:
+	_quiz_rng.seed = seed_value
+
+
+## The dev seed to use, or 0 for normal random draws. `Config`'s
+## `testing.quiz_seed` is honoured only in a debug build: a release kiosk always
+## draws at random, whatever a staff file says.
+static func dev_quiz_seed(configured: int, is_debug: bool) -> int:
+	if configured == 0:
+		return 0
+	if not is_debug:
+		push_warning("GameState: testing.quiz_seed is ignored in a release build")
+		return 0
+	return configured
+
+
 ## The fact/question/answers this scene drew — what the briefing's fact card and
-## the quiz show, and the only way either of them should reach for it.
+## the quiz show, and the only way either of them should reach for it. The answers
+## come in the dealt order, with `correct` pointing at the right one's new slot.
 func quiz_entry() -> Dictionary:
-	return CampaignData.quiz(scene_index, quiz_variant)
+	var entry := CampaignData.quiz(scene_index, quiz_variant)
+	var answers: Array = entry["answers"]
+	if quiz_answer_order.size() != answers.size():
+		# Not dealt for this entry (a test that set the variant by hand): as authored.
+		return entry
+	var shown := entry.duplicate()
+	shown["answers"] = Array(quiz_answer_order).map(func(i: int) -> String: return answers[i])
+	shown["correct"] = Array(quiz_answer_order).find(int(entry["correct"]))
+	return shown
+
+
+## A deck of `size` variants in random order that doesn't open with `avoid`.
+func _new_deck(size: int, avoid: int) -> Array:
+	var deck := _shuffled(range(size))
+	if deck.size() > 1 and deck[0] == avoid:
+		var swap := 1 + _quiz_rng.randi_range(0, deck.size() - 2)
+		deck[0] = deck[swap]
+		deck[swap] = avoid
+	return deck
+
+
+## Fisher–Yates with `_quiz_rng`, not `Array.shuffle()`, which uses the global
+## generator and so ignores the seed.
+func _shuffled(items: Array) -> Array:
+	var out := items.duplicate()
+	for i in range(out.size() - 1, 0, -1):
+		var j := _quiz_rng.randi_range(0, i)
+		var held = out[i]
+		out[i] = out[j]
+		out[j] = held
+	return out
 
 
 func add_score(points: int) -> void:

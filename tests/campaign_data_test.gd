@@ -82,34 +82,8 @@ func test_no_scene_asks_the_same_question_twice() -> void:
 			questions.append(question)
 
 
-func test_a_drawn_variant_is_always_one_of_the_scenes_own() -> void:
-	for i in range(1, CampaignData.count() + 1):
-		for roll in 30:
-			assert_int(CampaignData.random_quiz_variant(i)).is_between(
-				0, CampaignData.quiz_count(i) - 1
-			)
-
-
-func test_a_draw_never_repeats_the_variant_it_is_asked_to_avoid() -> void:
-	# The point of the pool: a second run in a row teaches a different fact.
-	for i in range(1, CampaignData.count() + 1):
-		for previous in CampaignData.quiz_count(i):
-			for roll in 30:
-				assert_int(CampaignData.random_quiz_variant(i, previous)).is_not_equal(previous)
-
-
-func test_every_variant_in_a_pool_can_actually_come_up() -> void:
-	# Avoiding the previous pick must not shrink the pool to a shuttle between two
-	# variants — over a run of draws every fact in the scene should appear.
-	var scene_index := 1
-	var pool_size := CampaignData.quiz_count(scene_index)
-	var seen: Array = []
-	var previous := -1
-	for roll in pool_size * 50:
-		previous = CampaignData.random_quiz_variant(scene_index, previous)
-		if not seen.has(previous):
-			seen.append(previous)
-	assert_int(seen.size()).is_equal(pool_size)
+# How a variant is drawn (a shuffled deck per scene, shuffled answers, a test
+# seed) belongs to GameState and is tested in game_state_test.gd.
 
 
 func test_quiz_lookups_clamp_instead_of_crashing() -> void:
