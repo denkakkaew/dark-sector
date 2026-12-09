@@ -17,8 +17,8 @@ const RIBBON_SRC := "res://planning/logo/logo_ribbon_2k.png"
 const LOCKUP_OUT := "res://assets/ui/logo/dark_sector_logo.png"
 const RIBBON_OUT := "res://assets/ui/logo/logo_ribbon.png"
 
-## The logo is drawn ~640 of the 1152 canvas pixels wide: ~1070 real pixels on a
-## 1080p panel and ~2140 on 4K. 2560 covers 4K with room to spare; past that is
+## The logo is drawn ~440 of the 1152 canvas pixels wide (290 tall): ~730 real
+## pixels on a 1080p panel and ~1470 on 4K. 2560 covers 4K with room to spare; past that is
 ## only download size, since the import's mipmaps do the shrinking either way.
 const LOCKUP_MAX_WIDTH := 2560
 ## The ribbon is ~58 canvas pixels tall — ~190 on 4K.

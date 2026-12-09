@@ -7,7 +7,7 @@ extends Control
 
 @onready var _start_button: Button = $Layout/Column/StartButton
 @onready var _ranking_button: Button = $Corner/RankingButton
-@onready var _logo: TextureRect = $Layout/Column/Logo
+@onready var _logo: TextureRect = $Layout/Column/Lockup/Logo
 
 ## Guards the handoff: the router's scene change is deferred, so a button can be
 ## pressed again in the frames before this screen actually goes away.

@@ -84,11 +84,17 @@ theme_override_constants/margin_bottom = 70
 alignment = 1
 theme_override_constants/separation = 18
 
+; Logo and ribbon as one lockup. The negative separation tucks the ribbon up
+; over the point of the logo's badge, as in the splash reference, instead of
+; leaving a strip of sky between them; the ribbon is drawn second, so on top.
+[node name="Lockup" type="VBoxContainer" parent="Layout/Column"]
+theme_override_constants/separation = -20
+
 ; The logo art (tools/prepare_logo.gd writes it). Its height is this node's
 ; minimum height — the one number to turn if the menu below needs more room;
 ; the width follows from the picture's own aspect. Mipmapped and sampled with
-; them, because a 2560px master is shrunk to ~1070px on a 1080p panel.
-[node name="Logo" type="TextureRect" parent="Layout/Column"]
+; them, because a ~2300px master is shrunk to ~700px on a 1080p panel.
+[node name="Logo" type="TextureRect" parent="Layout/Column/Lockup"]
 custom_minimum_size = Vector2(0, 290)
 texture_filter = 4
 texture = ExtResource("4")
@@ -100,7 +106,7 @@ stretch_mode = 5
 ; rather than a 9-slice: a StyleBoxTexture draws its margins at the texture's own
 ; pixel size, which for high-resolution art means ends hundreds of pixels wide.
 ; tests/title_logo_test.gd checks the tagline fits between the ribbon's ends.
-[node name="Ribbon" type="TextureRect" parent="Layout/Column"]
+[node name="Ribbon" type="TextureRect" parent="Layout/Column/Lockup"]
 custom_minimum_size = Vector2(500, 64)
 size_flags_horizontal = 4
 texture_filter = 4
@@ -108,7 +114,7 @@ texture = ExtResource("5")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Tagline" type="Label" parent="Layout/Column/Ribbon"]
+[node name="Tagline" type="Label" parent="Layout/Column/Lockup/Ribbon"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -3.0

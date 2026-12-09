@@ -16,7 +16,7 @@ const TITLE := "res://scenes/Title.tscn"
 ## Re-measure this if the ribbon art is replaced.
 const RIBBON_END_FRACTION: float = 0.15
 ## Below this the logo is not a high-resolution asset any more: a 1080p panel
-## draws it ~1070px wide, and 4K twice that.
+## draws it ~730px wide and 4K ~1470px; 2048 keeps 4K sampling down, never up.
 const MIN_LOGO_WIDTH: int = 2048
 
 const THAI_START: int = 0x0E00
@@ -30,9 +30,9 @@ func _title() -> Control:
 
 
 func test_the_logo_is_art_not_a_line_of_text() -> void:
-	var logo := _title().get_node_or_null("Layout/Column/Logo")
+	var logo := _title().get_node_or_null("Layout/Column/Lockup/Logo")
 	assert_object(logo).override_failure_message(
-		"Title.tscn has no Layout/Column/Logo — the @onready in Title.gd would be null"
+		"Title.tscn has no Layout/Column/Lockup/Logo — the @onready in Title.gd would be null"
 	).is_not_null()
 	assert_bool(logo is TextureRect).override_failure_message(
 		"the logo is a %s; the brief rules out a plain-text logo" % logo.get_class()
@@ -41,14 +41,14 @@ func test_the_logo_is_art_not_a_line_of_text() -> void:
 
 
 func test_the_logo_is_high_resolution_and_mipmapped() -> void:
-	var logo: TextureRect = _title().get_node("Layout/Column/Logo")
+	var logo: TextureRect = _title().get_node("Layout/Column/Lockup/Logo")
 	var image := logo.texture.get_image()
 	assert_int(image.get_width()).override_failure_message(
 		"the logo is %dpx wide — under the %dpx a 4K panel needs"
 		% [image.get_width(), MIN_LOGO_WIDTH]
 	).is_greater_equal(MIN_LOGO_WIDTH)
 	# The import has to make them and the node has to sample them; either alone
-	# leaves a 2560px picture shrunk to a thousand with jagged, shimmering edges.
+	# leaves a 2300px picture shrunk to ~730 with jagged, shimmering edges.
 	assert_bool(image.has_mipmaps()).override_failure_message(
 		"the logo was imported without mipmaps (mipmaps/generate in its .import)"
 	).is_true()
@@ -59,7 +59,7 @@ func test_the_logo_and_ribbon_are_cut_out() -> void:
 	# An opaque corner means the art kept its background, and the title would
 	# show a rectangle of another sky instead of a logo.
 	var title := _title()
-	for path in ["Layout/Column/Logo", "Layout/Column/Ribbon"]:
+	for path in ["Layout/Column/Lockup/Logo", "Layout/Column/Lockup/Ribbon"]:
 		var image := (title.get_node(path) as TextureRect).texture.get_image()
 		image.decompress()
 		var w := image.get_width() - 1
@@ -71,7 +71,7 @@ func test_the_logo_and_ribbon_are_cut_out() -> void:
 
 
 func test_the_tagline_is_thai_and_fits_between_the_ribbon_ends() -> void:
-	var ribbon: TextureRect = _title().get_node("Layout/Column/Ribbon")
+	var ribbon: TextureRect = _title().get_node("Layout/Column/Lockup/Ribbon")
 	var tagline: Label = ribbon.get_node("Tagline")
 
 	var has_thai := false
