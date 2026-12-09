@@ -10,61 +10,61 @@
 ; thickest at the bottom so it reads as a raised key. Pressed loses most of that
 ; edge and drops its text, so a press looks like the key going down.
 [sub_resource type="StyleBoxFlat" id="StyleBox_start"]
-content_margin_left = 40.0
-content_margin_top = 16.0
-content_margin_right = 40.0
-content_margin_bottom = 20.0
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 13.0
 bg_color = Color(1, 0.8, 0.12, 1)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 8
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 5
 border_color = Color(0.92, 0.5, 0.04, 1)
-corner_radius_top_left = 48
-corner_radius_top_right = 48
-corner_radius_bottom_right = 48
-corner_radius_bottom_left = 48
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
 shadow_color = Color(0, 0, 0, 0.35)
-shadow_size = 6
-shadow_offset = Vector2(0, 4)
+shadow_size = 4
+shadow_offset = Vector2(0, 3)
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_start_hover"]
-content_margin_left = 40.0
-content_margin_top = 16.0
-content_margin_right = 40.0
-content_margin_bottom = 20.0
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 13.0
 bg_color = Color(1, 0.87, 0.32, 1)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 8
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 5
 border_color = Color(0.95, 0.56, 0.08, 1)
-corner_radius_top_left = 48
-corner_radius_top_right = 48
-corner_radius_bottom_right = 48
-corner_radius_bottom_left = 48
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
 shadow_color = Color(0, 0, 0, 0.35)
-shadow_size = 8
-shadow_offset = Vector2(0, 4)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_start_pressed"]
-content_margin_left = 40.0
-content_margin_top = 21.0
-content_margin_right = 40.0
-content_margin_bottom = 15.0
+content_margin_left = 14.0
+content_margin_top = 12.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
 bg_color = Color(0.96, 0.7, 0.06, 1)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
 border_color = Color(0.85, 0.44, 0.03, 1)
-corner_radius_top_left = 48
-corner_radius_top_right = 48
-corner_radius_bottom_right = 48
-corner_radius_bottom_left = 48
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
 shadow_color = Color(0, 0, 0, 0.35)
-shadow_size = 3
-shadow_offset = Vector2(0, 4)
+shadow_size = 2
+shadow_offset = Vector2(0, 3)
 
 ; No focus ring: START is focused on arrival (for Enter/Space in development),
 ; and on a touch kiosk a permanent ring would read as a second highlight.
@@ -178,8 +178,11 @@ vertical_alignment = 1
 [node name="Gap" type="Control" parent="Layout/Column"]
 custom_minimum_size = Vector2(0, 20)
 
+; A third of the logo's drawn width (~440px), so the logo leads and START sits
+; under it as the one clear thing to press. 56 tall stays an easy target for a
+; child's finger (~93px on a 1080p panel).
 [node name="StartButton" type="Button" parent="Layout/Column"]
-custom_minimum_size = Vector2(420, 96)
+custom_minimum_size = Vector2(148, 56)
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(0.29, 0.13, 0.02, 1)
 theme_override_colors/font_hover_color = Color(0.29, 0.13, 0.02, 1)
@@ -187,13 +190,13 @@ theme_override_colors/font_pressed_color = Color(0.29, 0.13, 0.02, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.29, 0.13, 0.02, 1)
 theme_override_colors/font_focus_color = Color(0.29, 0.13, 0.02, 1)
 theme_override_colors/font_outline_color = Color(0.29, 0.13, 0.02, 1)
-theme_override_constants/outline_size = 2
-theme_override_font_sizes/font_size = 36
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBox_start")
 theme_override_styles/hover = SubResource("StyleBox_start_hover")
 theme_override_styles/pressed = SubResource("StyleBox_start_pressed")
 theme_override_styles/focus = SubResource("StyleBox_start_focus")
-text = "▶  เริ่มเกม"
+text = "▶ เริ่มเกม"
 
 [node name="Corner" type="Control" parent="."]
 anchor_left = 1.0
