@@ -24,8 +24,8 @@ size = Vector2i(250, 310)
 render_target_update_mode = 4
 
 [node name="Stage" type="Node3D" parent="Viewport"]
-; Turned a little toward the menu, on the screen's left.
-transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 0, 0, 0)
+; Turned a little toward the menu, which is on the screen's right of it.
+transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.9659258, 0, 0, 0)
 
 [node name="Camera" type="Camera3D" parent="Viewport"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.98, 6)
