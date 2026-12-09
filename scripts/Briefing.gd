@@ -131,7 +131,6 @@ func _ready() -> void:
 	_count_number.text = str(COUNTDOWN_SECONDS)
 	_go_button.pressed.connect(press_go)
 	_close_button.pressed.connect(press_close)
-	$DevHint.visible = OS.is_debug_build()
 
 	_hide_for_reveal()
 	_reveal()
@@ -235,9 +234,6 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if OS.is_debug_build():
-		_handle_debug_jump(event)
-	# A number key is not a tap, so the two handlers cannot collide.
 	if not _revealed and _is_tap(event):
 		_settle()
 
@@ -383,17 +379,3 @@ func _is_tap(event: InputEvent) -> bool:
 		or event.is_action_pressed("fire")
 	)
 
-
-## DEV ONLY: number keys jump straight to a scene's briefing, so scene 4's spawn
-## table can be tuned without playing three scenes first. Gated on
-## `OS.is_debug_build()`, so a release export (the kiosk and the web build) has
-## neither the keys nor the hint. It re-enters through `show_briefing()`, which
-## draws the new scene's fact.
-func _handle_debug_jump(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
-		return
-	var scene_index: int = event.keycode - KEY_0
-	if scene_index < 1 or scene_index > CampaignData.count():
-		return
-	GameState.scene_index = scene_index
-	SceneRouter.show_briefing()

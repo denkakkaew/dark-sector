@@ -591,15 +591,3 @@ text = "เคล็ดลับ:"
 theme_override_font_sizes/font_size = 17
 theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
 text = "เล็งให้ตรงแล้วค่อยยิง"
-
-; Debug builds only, see Briefing.gd.
-[node name="DevHint" type="Label" parent="."]
-offset_left = 776.0
-offset_top = 86.0
-offset_right = 1070.0
-offset_bottom = 104.0
-mouse_filter = 2
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.6, 0.65, 0.75, 1)
-text = "DEV · press 1-4 to jump to a scene"
-horizontal_alignment = 2

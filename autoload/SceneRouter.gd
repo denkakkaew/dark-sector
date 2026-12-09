@@ -53,9 +53,8 @@ func start_campaign() -> void:
 	show_briefing()
 
 
-## Every route into a scene comes through here — a new run, the next scene, and
-## the briefing's dev jump — which makes it the one place the scene's quiz variant
-## can be drawn. Doing it here rather than in a screen's `_ready()` keeps both
+## Every route into a scene comes through here — a new run and the next scene —
+## which makes it the one place the scene's quiz variant can be drawn. Doing it here rather than in a screen's `_ready()` keeps both
 ## screens that touch it, the briefing and the quiz, reading the same pick: the
 ## question is about the fact the briefing's card showed, so they cannot roll
 ## independently.

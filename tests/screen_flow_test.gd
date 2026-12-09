@@ -19,7 +19,6 @@ const REQUIRED_NODES: Dictionary = {
 	"res://scenes/Briefing.tscn": [
 		"AccentWash",
 		"Photo",
-		"DevHint",
 		"Badge",
 		"Badge/Row/Number",
 		"Badge/Row/Words/Mission",

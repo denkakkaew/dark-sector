@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Target deployment: a single **16:9 landscape touchscreen on Windows**. Design and test for touch input and that fixed aspect ratio first; mouse is only a development stand-in.
 
-**This branch is the Thai build.** Every player-facing string — screens, HUD, cards, and all 20 fact/question sets in `CampaignData.gd` — is Thai, the sign-in screen types Thai first (with English and number pages), and the UI font is a Thai one. What stays Latin is deliberate and short: the "DARK SECTOR" wordmark, "ISS", the version stamp, the keyboard's "EN", "ABC" and "123" keys (and its English page), and the debug-only scene-jump hint. `planning/` and every code comment stay in English; they are for whoever maintains this, not for the kid at the kiosk.
+**This branch is the Thai build.** Every player-facing string — screens, HUD, cards, and all 20 fact/question sets in `CampaignData.gd` — is Thai, the sign-in screen types Thai first (with English and number pages), and the UI font is a Thai one. What stays Latin is deliberate and short: the "DARK SECTOR" wordmark, "ISS", the version stamp, the keyboard's "EN", "ABC" and "123" keys (and its English page). `planning/` and every code comment stay in English; they are for whoever maintains this, not for the kid at the kiosk.
 
 ## Game design (the spec to build toward)
 
@@ -32,9 +32,9 @@ When adding features, keep these three subsystems (sign-in, timer, ranking) as d
 ## Working in this project
 
 - Open in the editor: `godot --editor --path .` (or `godot -e`). The Godot 4.6 editor is the primary tool — most scene, node, and resource wiring happens through the UI, not by hand-editing `.tscn`/`.tres` files. (Note: `godot` is not currently on this machine's PATH — locate/confirm the Godot 4.6 binary or launch from the installed editor.)
-- Run the game from CLI: `godot --path .` runs `run/main_scene`, `res://scenes/Title.tscn`. Pass a scene path as a positional argument (`godot --path . res://scenes/Quiz.tscn`) to boot straight into one screen; the briefing also has dev keys 1–4 to jump scenes.
+- Run the game from CLI: `godot --path .` runs `run/main_scene`, `res://scenes/Title.tscn`. Pass a scene path as a positional argument (`godot --path . res://scenes/Quiz.tscn`) to boot straight into one screen; To see a later scene's briefing without playing through, `ShootScreen` takes `SHOOT_SCENE=<n>`.
 - Run tests: gdUnit4 is installed (`addons/gdUnit4/`); tests live under `tests/`.
-- Export a Windows build: `godot --headless --path . --export-release "Windows Desktop" build/windows/DarkSector.exe` — the preset exists; `build/` is gitignored. The web build goes to `docs/` for GitHub Pages: `godot --headless --path . --export-release "Web" docs/index.html`. A **release** export is also what drops the briefing's dev scene-jump keys, which are gated on `OS.is_debug_build()`.
+- Export a Windows build: `godot --headless --path . --export-release "Windows Desktop" build/windows/DarkSector.exe` — the preset exists; `build/` is gitignored. The web build goes to `docs/` for GitHub Pages: `godot --headless --path . --export-release "Web" docs/index.html`.
 - `.godot/` is generated cache (gitignored) — never edit it; delete it to force a reimport if assets get stuck.
 
 ## Conventions
