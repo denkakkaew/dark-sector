@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/Title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/logo/logo_ribbon.png" id="5"]
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/SettingsPanel.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/TitleAstronaut.tscn" id="8"]
 
 ; The Shade below: darkest behind the logo and the menu, nothing by the edges.
 [sub_resource type="Gradient" id="Gradient_shade"]
@@ -130,6 +131,19 @@ ship_opacity = 1.0
 ship_width_range = Vector2(110, 170)
 lane_range = Vector2(0.11, 0.3)
 ship_outline = 5.0
+
+; The waving astronaut, after the splash reference: right of the menu, above the
+; destination caption, in the space the ship lanes leave free. Decoration only;
+; tests/title_astronaut_test.gd keeps it off every button and label.
+[node name="Astronaut" parent="." instance=ExtResource("8")]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -430.0
+offset_right = -50.0
+offset_bottom = -120.0
 
 [node name="Layout" type="MarginContainer" parent="."]
 anchor_right = 1.0
