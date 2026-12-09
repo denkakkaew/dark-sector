@@ -92,6 +92,8 @@ func _reset() -> void:
 	GameState.player_name = ""
 	GameState.difficulty = GameState.Difficulty.MEDIUM
 	Audio.reset_to_defaults()
+	# Config's display section is deliberately left alone: it is the venue's
+	# tuning (ticket 13), set by staff, not a visitor's choice.
 	SceneRouter.show_title()
 	reset_to_title.emit()
 

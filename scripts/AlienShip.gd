@@ -9,6 +9,7 @@ signal destroyed(world_position: Vector3, points: int)
 signal got_through
 
 const HIT_EFFECT_SCENE := preload("res://scenes/HitEffect.tscn")
+const RIM_SHADER := preload("res://assets/shaders/ship_rim.gdshader")
 const EARTH_Z: float = 9.0
 
 ## The hulls the fleet is drawn from, one picked per ship as it spawns.
@@ -39,6 +40,12 @@ enum FlightMode { DIRECT, STRAFE, WEAVE, SWOOP }
 
 ## Hit box per hull, measured once off the hull's own geometry and then shared.
 static var _hull_boxes: Dictionary = {}
+## The venue rim (ticket 13), one material for the whole fleet, so a change of
+## Config's display.alien_rim reaches every ship in flight at once.
+static var _rim_material: ShaderMaterial
+## The rim's colour on a dark sky; a scene whose sky is bright sets its own
+## (CampaignData's `look.rim`, through SceneLook).
+const RIM_LIGHT := Color(0.78, 0.93, 1.0)
 
 @export var speed: float = 8.0
 @export var score_value: int = 100
@@ -94,6 +101,8 @@ var _swoop_freq: float = 0.0
 func _ready() -> void:
 	add_to_group("aliens")
 	_wear_a_hull()
+	_apply_rim()
+	Config.changed.connect(_on_config_changed)
 	area_entered.connect(_on_area_entered)
 	_wobble_time = randf() * TAU
 	_wobble_amp_x = randf_range(0.4, 1.2)
@@ -119,6 +128,40 @@ func _wear_a_hull() -> void:
 	var hull := hull_scene.instantiate()
 	$Model.add_child(hull)
 	_fit_collision_to(hull_scene, hull)
+
+
+## The shared rim material, at the current Config strength.
+static func rim_material() -> ShaderMaterial:
+	if _rim_material == null:
+		_rim_material = ShaderMaterial.new()
+		_rim_material.shader = RIM_SHADER
+		_rim_material.set_shader_parameter("rim_color", RIM_LIGHT)
+	_rim_material.set_shader_parameter("strength", Config.get_float("display", "alien_rim"))
+	return _rim_material
+
+
+## The rim colour for the scene being fought in.
+static func set_rim_color(color: Color) -> void:
+	rim_material().set_shader_parameter("rim_color", color)
+
+
+func _apply_rim() -> void:
+	"""Light the hull's silhouette so it reads under venue glare.
+
+	Every mesh of the hull wears the rim as its overlay, so it outlines the whole
+	ship, the ore carrier's hull included (its translucent armour shell is left
+	alone: the shell is already a glow). At strength 0 the overlay comes off
+	altogether rather than drawing nothing.
+	"""
+	var strength := Config.get_float("display", "alien_rim")
+	var overlay: Material = rim_material() if strength > 0.0 else null
+	for mesh in $Model.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).material_overlay = overlay
+
+
+func _on_config_changed(section: String, key: String) -> void:
+	if section == "display" and key == "alien_rim":
+		_apply_rim()
 
 
 func _fit_collision_to(hull_scene: PackedScene, hull: Node3D) -> void:

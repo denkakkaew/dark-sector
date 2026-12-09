@@ -91,6 +91,9 @@ func apply(scene_index: int) -> void:
 	_apply_stars(look)
 	_apply_bodies(look)
 	_apply_set(look)
+	# The venue rim round the ships (ticket 13) stands off the sky: light on a
+	# dark one, whatever `rim` says on a bright one.
+	AlienShip.set_rim_color(look.get("rim", AlienShip.RIM_LIGHT))
 
 
 func _apply_environment(look: Dictionary) -> void:

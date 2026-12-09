@@ -6,6 +6,11 @@ extends Node
 ##
 ## Windowed on purpose — headless has no renderer to read back from. Not part of
 ## the game; it lives in tools/ so both export presets leave it out.
+##
+## It shoots the real window, so the `Display` venue grade is in the picture;
+## `SHOOT_CFG=<file>` loads a ConfigFile over the settings first and
+## `SHOOT_GLARE=0.3` adds a 30 % white veil to judge it under simulated glare.
+## A `still` is shot ungraded: the title grades its stills itself.
 
 const ALIEN_SCENE := preload("res://scenes/AlienShip.tscn")
 const AlienShipScript := preload("res://scripts/AlienShip.gd")
@@ -20,6 +25,13 @@ func _ready() -> void:
 	var out := args[1] if args.size() > 1 else "res://shot.png"
 	var lineup := args.size() > 2 and (args[2] == "lineup" or args[2] == "strafe")
 	var strafe := args.size() > 2 and args[2] == "strafe"
+
+	if OS.has_environment("SHOOT_CFG"):
+		Config.load_from(OS.get_environment("SHOOT_CFG"))
+	if args.size() > 2 and args[2] == "still":
+		Display.layer().hide()
+	elif OS.has_environment("SHOOT_GLARE"):
+		add_child(Display.make_glare(float(OS.get_environment("SHOOT_GLARE"))))
 
 	GameState.scene_index = scene_index
 	var game: Node3D = load("res://scenes/Game.tscn").instantiate()

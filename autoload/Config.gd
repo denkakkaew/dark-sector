@@ -13,11 +13,18 @@ extends Node
 ##     quiz_min_read_seconds=5.0
 ##
 ## On Windows `user://` is `%APPDATA%\Godot\app_userdata\Dark Sector\`. The file
-## is read once, at startup. A value out of range is clamped, and an unknown key
+## is read once, at startup. The staff calibration screen writes its `display`
+## section back with `save_section()`; ConfigFile rewrites the whole file when
+## it does, so hand-written comments in it are lost, though every other
+## section's values are kept. A value out of range is clamped, and an unknown key
 ## or a value of the wrong type is ignored, each with a `push_warning`: like a
 ## missing sound, a bad setting must never stop the kiosk.
 ##
-## Loaded first of the autoloads, so any of the others may read it.
+## Loaded first of the autoloads, so any of the others may read it. Anything
+## that must follow a value live (the display grade) listens to `changed`.
+
+## A value really changed, by `set_value()`, a file or `reset_to_defaults()`.
+signal changed(section: String, key: String)
 
 const OVERRIDE_PATH := "user://game.cfg"
 
@@ -49,6 +56,39 @@ const DEFAULTS := {
 			"default": 3, "min": 0, "max": 5,
 			"doc": "The countdown from NEXT into the battle. 0 goes straight in.",
 		},
+		"staff_hold_seconds": {
+			"default": 5.0, "min": 3.0, "max": 15.0,
+			"doc": "Seconds staff hold the title's version stamp to open the display calibration screen.",
+		},
+	},
+	# Venue readability (ticket 13): a grade over the whole picture plus the
+	# targeted fixes. Tuned on site from the calibration screen, never by a
+	# visitor: the idle reset leaves this section alone.
+	"display": {
+		"brightness": {
+			"default": 1.0, "min": 0.7, "max": 1.5,
+			"doc": "Multiplies the whole picture. 1 = unchanged; above 1 fights glare, at the cost of clipping highlights.",
+		},
+		"contrast": {
+			"default": 1.12, "min": 0.7, "max": 1.5,
+			"doc": "Spreads tones away from mid-grey. 1 = unchanged.",
+		},
+		"saturation": {
+			"default": 1.2, "min": 0.5, "max": 1.5,
+			"doc": "Colour strength. 1 = unchanged; glare washes colour out, so a little above 1 helps.",
+		},
+		"shadow_lift": {
+			"default": 0.85, "min": 0.5, "max": 1.0,
+			"doc": "Gamma on the dark tones. 1 = unchanged; lower lifts shadows so dark scenery and ships stay visible under reflections.",
+		},
+		"alien_rim": {
+			"default": 0.8, "min": 0.0, "max": 1.0,
+			"doc": "Strength of the rim round each alien ship in battle. 0 = no rim.",
+		},
+		"hud_backing": {
+			"default": 0.7, "min": 0.0, "max": 0.9,
+			"doc": "Opacity of the dark strip behind the battle's top bar (energy, scene, timer, score). 0 = none.",
+		},
 	},
 	"testing": {
 		"quiz_seed": {
@@ -70,11 +110,44 @@ func _ready() -> void:
 
 ## Every setting back to its default.
 func reset_to_defaults() -> void:
+	var before := _values
 	_values = {}
 	for section in DEFAULTS:
 		_values[section] = {}
 		for key in DEFAULTS[section]:
 			_values[section][key] = DEFAULTS[section][key]["default"]
+			if before.has(section) and before[section].get(key) != _values[section][key]:
+				changed.emit(section, key)
+
+
+## A setting's default, as `DEFAULTS` declares it.
+func default_of(section: String, key: String) -> Variant:
+	if not DEFAULTS.has(section) or not DEFAULTS[section].has(key):
+		push_error("Config: no setting [%s] %s" % [section, key])
+		return 0
+	return DEFAULTS[section][key]["default"]
+
+
+## Write one section's current values into the ConfigFile at `path`, keeping
+## the file's other sections. Returns false (with a warning) when it can't be
+## written; the values stay live either way.
+func save_section(section: String, path: String = OVERRIDE_PATH) -> bool:
+	if not _values.has(section):
+		push_error("Config: no section [%s] to save" % section)
+		return false
+	var file := ConfigFile.new()
+	if FileAccess.file_exists(path):
+		var read_error := file.load(path)
+		if read_error != OK:
+			push_warning("Config: could not read %s (error %d); writing it fresh" % [path, read_error])
+			file = ConfigFile.new()
+	for key in _values[section]:
+		file.set_value(section, key, _values[section][key])
+	var error := file.save(path)
+	if error != OK:
+		push_warning("Config: could not write %s (error %d); settings not saved" % [path, error])
+		return false
+	return true
 
 
 ## Read overrides from a ConfigFile on top of the current values. Returns false
@@ -102,15 +175,22 @@ func set_value(section: String, key: String, value: Variant) -> bool:
 		return false
 	var number := float(value)
 	if spec.get("off", false) and number == 0.0:
-		_values[section][key] = _typed(spec, 0.0)
+		_store(section, key, _typed(spec, 0.0))
 		return true
 	var clamped := clampf(number, float(spec["min"]), float(spec["max"]))
 	if clamped != number:
 		push_warning("Config: [%s] %s = %s is outside %s-%s; using %s" % [
 			section, key, value, spec["min"], spec["max"], clamped
 		])
-	_values[section][key] = _typed(spec, clamped)
+	_store(section, key, _typed(spec, clamped))
 	return true
+
+
+func _store(section: String, key: String, value: Variant) -> void:
+	if _values[section][key] == value:
+		return
+	_values[section][key] = value
+	changed.emit(section, key)
 
 
 func get_float(section: String, key: String) -> float:

@@ -311,6 +311,9 @@ const SCENES: Array = [
 			# the horizon rather than framing it in a darker band.
 			"space": Color(0.4, 0.21, 0.16),
 			"ambient": Color(0.34, 0.2, 0.16),
+			# The ships' venue rim (ticket 13): dark here, because a pale edge
+			# against this bright sky and sand would blur the silhouette.
+			"rim": Color(0.12, 0.04, 0.08),
 			"sun": {"color": Color(1, 0.85, 0.68), "energy": 0.7},
 			"fill": {"color": Color(1, 0.66, 0.5), "energy": 0.4},
 			# The orange sky is the one painted thing left; the colony, the rig,

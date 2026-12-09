@@ -19,6 +19,8 @@ const TIMER_WARNING_SECONDS: float = 10.0
 @onready var _scene_label: Label = $TopBar/CentreGroup/SceneLabel
 @onready var _timer_label: Label = $TopBar/CentreGroup/TimerLabel
 @onready var _score_label: Label = $TopBar/ScoreLabel
+## The dark strip behind the top bar; its strength is a venue setting (ticket 13).
+@onready var _backing: TextureRect = $Backing
 @onready var _edge_pulse: Control = $EdgePulse
 @onready var _popups: Control = $Popups
 @onready var _game_over_panel: Control = $GameOverPanel
@@ -44,12 +46,26 @@ func _ready() -> void:
 	GameState.scene_cleared.connect(_on_scene_cleared)
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_continue_button.pressed.connect(_on_continue_pressed)
+	Config.changed.connect(_on_config_changed)
+	_apply_backing()
 
 	_on_score_changed(GameState.score)
 	# Straight to the value the quiz left, without a slide: the bar should open
 	# on the same percentage the quiz's meter ended on.
 	_energy_meter.show_energy(GameState.energy, GameState.MAX_ENERGY, false)
 	_on_scene_started(GameState.scene_index)
+
+
+## How strong the strip behind the top bar is, from Config's display.hud_backing.
+func _apply_backing() -> void:
+	var strength := Config.get_float("display", "hud_backing")
+	_backing.modulate.a = strength
+	_backing.visible = strength > 0.0
+
+
+func _on_config_changed(section: String, key: String) -> void:
+	if section == "display" and key == "hud_backing":
+		_apply_backing()
 
 
 func _process(_delta: float) -> void:

@@ -125,3 +125,52 @@ func test_the_live_autoload_runs_on_the_defaults_here() -> void:
 	# The suite assumes no staff file on the test machine.
 	assert_bool(FileAccess.file_exists(Config.OVERRIDE_PATH)).is_false()
 	assert_float(Config.get_float("timing", "quiz_min_read_seconds")).is_equal(3.0)
+
+
+# ---- Venue readability (ticket 13) -------------------------------------------
+
+func test_the_display_defaults_are_the_bright_venue_preset() -> void:
+	# Judged under a simulated 30 % glare veil; staff tune them on site.
+	var config := _config()
+	assert_float(config.get_float("display", "brightness")).is_equal(1.0)
+	assert_float(config.get_float("display", "contrast")).is_equal(1.12)
+	assert_float(config.get_float("display", "saturation")).is_equal(1.2)
+	assert_float(config.get_float("display", "shadow_lift")).is_equal(0.85)
+	assert_float(config.get_float("display", "alien_rim")).is_equal(0.8)
+	assert_float(config.get_float("display", "hud_backing")).is_equal(0.7)
+	assert_float(config.get_float("timing", "staff_hold_seconds")).is_equal(5.0)
+	assert_float(config.default_of("display", "contrast")).is_equal(1.12)
+
+
+func test_a_change_is_announced_once_and_only_when_it_is_real() -> void:
+	var config := _config()
+	var seen: Array[String] = []
+	config.changed.connect(func(section: String, key: String) -> void: seen.append("%s/%s" % [section, key]))
+	config.set_value("display", "brightness", 1.3)
+	config.set_value("display", "brightness", 1.3)
+	assert_array(seen).is_equal(["display/brightness"])
+	config.reset_to_defaults()
+	assert_array(seen).is_equal(["display/brightness", "display/brightness"])
+
+
+func test_a_saved_section_loads_back_and_the_rest_of_the_file_survives() -> void:
+	_write("[timing]\nquiz_min_read_seconds=5.0\n")
+	var config := _config()
+	config.set_value("display", "brightness", 1.3)
+	config.set_value("display", "alien_rim", 0.0)
+	assert_bool(config.save_section("display", FILE)).is_true()
+
+	var again := _config()
+	assert_bool(again.load_from(FILE)).is_true()
+	assert_float(again.get_float("display", "brightness")).is_equal(1.3)
+	assert_float(again.get_float("display", "alien_rim")).is_equal(0.0)
+	# What staff had written by hand in another section is still there.
+	assert_float(again.get_float("timing", "quiz_min_read_seconds")).is_equal(5.0)
+
+
+func test_a_save_that_cannot_be_written_says_so_and_never_stops() -> void:
+	var config := _config()
+	config.set_value("display", "brightness", 1.3)
+	assert_bool(config.save_section("display", "user://no_such_folder/deeper/game.cfg")).is_false()
+	# The value stays live for the rest of the session.
+	assert_float(config.get_float("display", "brightness")).is_equal(1.3)

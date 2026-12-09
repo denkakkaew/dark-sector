@@ -326,7 +326,10 @@ theme_override_font_sizes/font_size = 19
 theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
 text = "ขึ้นอันดับหนึ่ง!"
 
+; mouse_filter STOP: holding the stamp opens the staff display calibration
+; (ticket 13, Title.gd).
 [node name="Version" type="Label" parent="."]
+mouse_filter = 0
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0

@@ -17,6 +17,8 @@ const QUIZ := "res://scenes/Quiz.tscn"
 const GAME := "res://scenes/Game.tscn"
 const RESULTS := "res://scenes/Results.tscn"
 const SPACE_FACTS := "res://scenes/SpaceFacts.tscn"
+## Staff only (ticket 13): reached by holding the title's version stamp.
+const DISPLAY_CALIBRATION := "res://scenes/DisplayCalibration.tscn"
 
 ## True when Results was opened from the title rather than at the end of a run.
 ## The same screen serves both — a board is a board — but there is no run to
@@ -108,6 +110,12 @@ func show_ranking() -> void:
 func show_space_facts(start_index: int = 1) -> void:
 	space_facts_start = clampi(start_index, 1, CampaignData.count())
 	_go_to(SPACE_FACTS)
+
+
+## The staff screen that tunes Config's display section at the kiosk. Not on any
+## button: the title opens it after a long hold on its version stamp.
+func show_display_calibration() -> void:
+	_go_to(DISPLAY_CALIBRATION)
 
 
 func _go_to(scene_path: String) -> void:

@@ -16,6 +16,17 @@ extends GdUnitTestSuite
 ## constant expression — `test_the_router_and_this_suite_agree_on_the_new_screen`
 ## ties the two back together.
 const REQUIRED_NODES: Dictionary = {
+	"res://scenes/DisplayCalibration.tscn": [
+		"Pattern/Box/Ramp",
+		"Pattern/Box/Samples/Hud/EnergyMeter",
+		"Controls/Box/Grid",
+		"Controls/Box/Readout",
+		"Controls/Box/Path",
+		"Status",
+		"Buttons/SaveButton",
+		"Buttons/DefaultsButton",
+		"Buttons/BackButton",
+	],
 	"res://scenes/Briefing.tscn": [
 		"AccentWash",
 		"Photo",
@@ -82,6 +93,7 @@ const REQUIRED_NODES: Dictionary = {
 		"NextHint",
 	],
 	"res://scenes/Title.tscn": [
+		"Version",
 		"Attract",
 		"Layout/Column/Lockup/Logo",
 		"Layout/Column/Menu/StartButton",
@@ -136,6 +148,7 @@ func test_every_screen_the_router_can_reach_exists_on_disk() -> void:
 		SceneRouter.GAME,
 		SceneRouter.RESULTS,
 		SceneRouter.SPACE_FACTS,
+		SceneRouter.DISPLAY_CALIBRATION,
 	]
 	for path in screens:
 		assert_bool(ResourceLoader.exists(path)) \

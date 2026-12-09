@@ -66,6 +66,8 @@ theme_override_constants/separation = 10
 [node name="Heading" type="Label" parent="Layout/Column"]
 theme_override_font_sizes/font_size = 34
 theme_override_colors/font_color = Color(1, 0.94, 0.78, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 6
 text = "ใครจะมาปกป้องโลก?"
 horizontal_alignment = 1
 
@@ -232,5 +234,8 @@ offset_top = 18.0
 offset_right = 172.0
 offset_bottom = 60.0
 focus_mode = 0
+; A solid menu pill, not the engine default's translucent grey (ticket 13).
+theme = ExtResource("3")
+theme_type_variation = &"MenuPill"
 theme_override_font_sizes/font_size = 20
 text = "‹  ย้อนกลับ"

@@ -18,6 +18,12 @@ extends Node
 ## the kiosk. So 1920x1080 shows what a 1080p panel shows, with textures sampled
 ## at that density, regardless of how big the monitor running the tool is.
 ## Windowed on purpose — headless has no renderer to read back from.
+##
+## The venue grade (the `Display` autoload) can't reach into the SubViewport, so
+## the same layer is added inside it: the PNG is graded as the kiosk would be.
+## `SHOOT_CFG=<file>` loads a ConfigFile over the settings first (a display
+## preset to compare, say), and `SHOOT_GLARE=0.3` lays a 30 % white veil over
+## the result to judge it under simulated glare.
 
 const CANVAS := Vector2i(1152, 648)
 
@@ -46,6 +52,14 @@ func _ready() -> void:
 		GameState.scene_index = int(OS.get_environment("SHOOT_SCENE"))
 	if OS.has_environment("SHOOT_NAME"):
 		GameState.player_name = OS.get_environment("SHOOT_NAME")
+	if OS.has_environment("SHOOT_CFG"):
+		Config.load_from(OS.get_environment("SHOOT_CFG"))
+	var grade := Display.make_filter()
+	viewport.add_child(grade)
+	# Live, like the real one, so a shot after a calibration slider call regrades.
+	Config.changed.connect(func(_section: String, _key: String) -> void: Display.refresh(grade))
+	if OS.has_environment("SHOOT_GLARE"):
+		viewport.add_child(Display.make_glare(float(OS.get_environment("SHOOT_GLARE"))))
 	# Which of the scene's facts (0-4), and the answers' order as the quiz
 	# would deal it: SHOOT_ORDER=2,0,1 puts the third authored answer first.
 	# Without them it is fact 0, answers as authored.
