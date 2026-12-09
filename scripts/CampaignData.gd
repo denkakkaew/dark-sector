@@ -459,6 +459,27 @@ static func scene_name(index: int) -> String:
 	return scene(index)["name"]
 
 
+## What each flight mode looks like to a child, in MODE_* order. The briefing's
+## mission intel names the one to watch for with these.
+const FLIGHT_MODE_NAMES: PackedStringArray = [
+	"ยานที่บินตรงเข้ามา", "ยานที่บินฉากข้าง", "ยานที่บินส่ายไปมา", "ยานที่โฉบดิ่งลงมา",
+]
+
+
+## The briefing's "ระวัง" line, read off the wave table so it can never promise
+## an enemy the battle doesn't send: the scene's armoured ore carriers if it has
+## any, else the trickiest flight mode it flies (the highest MODE_* with weight).
+static func watch_for(index: int) -> String:
+	var table := wave(index)
+	if table["ore_carriers"] > 0:
+		return "ยานขนแร่หุ้มเกราะ %d ลำ" % table["ore_carriers"]
+	var weights: Array = table["mode_weights"]
+	for mode in range(weights.size() - 1, -1, -1):
+		if weights[mode] > 0.0:
+			return FLIGHT_MODE_NAMES[mode]
+	return FLIGHT_MODE_NAMES[MODE_DIRECT]
+
+
 ## The scene's signature colour, for screens and backdrops to tint themselves.
 static func accent(index: int) -> Color:
 	return scene(index)["accent"]

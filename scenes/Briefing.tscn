@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/Briefing.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/DestinationBackdrop.gd" id="2"]
@@ -13,6 +13,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/rocket.svg" id="11"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/warning.svg" id="12"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/shield.svg" id="13"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/pin.svg" id="14"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/book.svg" id="15"]
 
 ; Clear over most of the picture, as on the title; a little shade only along
 ; the bottom, under the guide's speech bubble and LET'S GO's hint.
@@ -104,22 +106,23 @@ anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.24, 0.55, 0.9, 0.1)
 
-; Alien traffic over the photograph, as on the title: full strength, larger
-; and outlined, above the accent tint. The lanes keep them in the open band
-; between the header and the bottom row; they pass behind the side panels.
+; Alien traffic over the photograph, as on the title: full strength and
+; outlined, above the accent tint. Smaller than the title's, and flown low
+; through the band between the top panels and the bottom row, so they cross
+; the screen without going behind any words for long.
 [node name="SpaceBackdrop" parent="." instance=ExtResource("3")]
 image_opacity = 0.0
 ship_opacity = 1.0
-ship_width_range = Vector2(110, 170)
-lane_range = Vector2(0.2, 0.48)
+ship_width_range = Vector2(70, 100)
+lane_range = Vector2(0.635, 0.67)
 ship_outline = 5.0
 
 ; Top left: which mission, of how many, and where.
 [node name="Badge" type="PanelContainer" parent="."]
 offset_left = 14.0
-offset_top = 12.0
+offset_top = 10.0
 offset_right = 374.0
-offset_bottom = 84.0
+offset_bottom = 82.0
 mouse_filter = 2
 theme_type_variation = &"BriefBadge"
 
@@ -157,9 +160,9 @@ text_overrun_behavior = 3
 ; Top centre: the screen's name in its own panel, between two gold stars.
 [node name="Header" type="PanelContainer" parent="."]
 offset_left = 388.0
-offset_top = 8.0
+offset_top = 6.0
 offset_right = 764.0
-offset_bottom = 88.0
+offset_bottom = 84.0
 mouse_filter = 2
 theme_type_variation = &"HeaderPanel"
 
@@ -204,9 +207,9 @@ stretch_mode = 5
 ; Top right: leave the run. Two taps, see Briefing.gd.
 [node name="CloseButton" type="Button" parent="."]
 offset_left = 1076.0
-offset_top = 14.0
+offset_top = 12.0
 offset_right = 1136.0
-offset_bottom = 74.0
+offset_bottom = 72.0
 theme_type_variation = &"CloseButton"
 theme_override_font_sizes/font_size = 28
 text = "✕"
@@ -214,9 +217,9 @@ text = "✕"
 [node name="CloseHint" type="Label" parent="."]
 visible = false
 offset_left = 860.0
-offset_top = 75.0
+offset_top = 72.0
 offset_right = 1136.0
-offset_bottom = 94.0
+offset_bottom = 90.0
 mouse_filter = 2
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(1, 0.7, 0.66, 1)
@@ -228,9 +231,9 @@ horizontal_alignment = 2
 ; Left: the story, and who is going. Its heading is the tab on its top edge.
 [node name="Story" type="PanelContainer" parent="."]
 offset_left = 16.0
-offset_top = 112.0
+offset_top = 108.0
 offset_right = 316.0
-offset_bottom = 396.0
+offset_bottom = 408.0
 mouse_filter = 2
 theme_type_variation = &"BriefPanel"
 
@@ -238,10 +241,15 @@ theme_type_variation = &"BriefPanel"
 theme_override_constants/separation = 12
 
 [node name="Text" type="Label" parent="Story/Box"]
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
 text = "ยานสอดแนมต่างดาวกำลังบุกสถานีอวกาศนานาชาติ — ประจำป้อมปืนเดี๋ยวนี้!"
 autowrap_mode = 3
+
+; Mission intel, filled in by Briefing.gd from the scene's wave table: enemy
+; ships, the time limit, and what to watch for.
+[node name="Intel" type="VBoxContainer" parent="Story/Box"]
+theme_override_constants/separation = 6
 
 ; Pushes the callsign to the panel's foot, under a faint rule.
 [node name="Spacer" type="Control" parent="Story/Box"]
@@ -273,7 +281,7 @@ autowrap_mode = 3
 
 [node name="StoryTab" type="PanelContainer" parent="."]
 offset_left = 28.0
-offset_top = 94.0
+offset_top = 90.0
 mouse_filter = 2
 theme_type_variation = &"BriefChip"
 
@@ -295,40 +303,108 @@ theme_override_colors/font_outline_color = Color(0.05, 0.15, 0.45, 1)
 theme_override_constants/outline_size = 3
 text = "เรื่องราว"
 
-; Right: the DID YOU KNOW card. Its fact is the one the quiz asks about, with
-; its numbers picked out in gold.
+; Middle and right: the DID YOU KNOW card, the screen's widest panel, because
+; its fact is the one the quiz asks about. The fact on the left with its numbers
+; in gold, the scene's painting on the right.
 [node name="Fact" type="PanelContainer" parent="."]
-offset_left = 784.0
-offset_top = 112.0
+offset_left = 332.0
+offset_top = 108.0
 offset_right = 1136.0
-offset_bottom = 396.0
+offset_bottom = 408.0
 mouse_filter = 2
 theme_type_variation = &"FactPanel"
 
-[node name="Box" type="VBoxContainer" parent="Fact"]
-theme_override_constants/separation = 10
+[node name="Box" type="HBoxContainer" parent="Fact"]
+theme_override_constants/separation = 18
 
-[node name="Text" type="RichTextLabel" parent="Fact/Box"]
+[node name="Words" type="VBoxContainer" parent="Fact/Box"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Text" type="RichTextLabel" parent="Fact/Box/Words"]
 mouse_filter = 2
 theme_override_colors/default_color = Color(0.95, 1, 0.93, 1)
-theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/normal_font_size = 22
 bbcode_enabled = true
 text = "รู้หรือไม่?"
 fit_content = true
 scroll_active = false
 autowrap_mode = 3
 
-; The scene's own painted destination, filling what the fact leaves.
-[node name="Illustration" type="TextureRect" parent="Fact/Box"]
-custom_minimum_size = Vector2(0, 56)
+[node name="Spacer" type="Control" parent="Fact/Box/Words"]
 size_flags_vertical = 3
+mouse_filter = 2
+
+; Which of the scene's facts this is, and where the others are.
+[node name="More" type="HBoxContainer" parent="Fact/Box/Words"]
+theme_override_constants/separation = 8
+
+[node name="Icon" type="TextureRect" parent="Fact/Box/Words/More"]
+custom_minimum_size = Vector2(22, 22)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("15")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="Fact/Box/Words/More"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.7, 0.88, 0.62, 1)
+text = "ข้อเท็จจริงที่ 1 จาก 5"
+autowrap_mode = 3
+
+; The scene's own painted destination, clipped to rounded corners by Mask,
+; ringed by Border, and named by Tag.
+[node name="Picture" type="Control" parent="Fact/Box"]
+custom_minimum_size = Vector2(340, 0)
+mouse_filter = 2
+
+[node name="Mask" type="Panel" parent="Fact/Box/Picture"]
+clip_children = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_type_variation = &"PictureMask"
+
+[node name="Illustration" type="TextureRect" parent="Fact/Box/Picture/Mask"]
+anchor_right = 1.0
+anchor_bottom = 1.0
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 6
 
+[node name="Border" type="Panel" parent="Fact/Box/Picture"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_type_variation = &"PictureBorder"
+
+[node name="Tag" type="PanelContainer" parent="Fact/Box/Picture"]
+offset_left = 10.0
+offset_top = 10.0
+mouse_filter = 2
+theme_type_variation = &"DestinationTag"
+
+[node name="Row" type="HBoxContainer" parent="Fact/Box/Picture/Tag"]
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Fact/Box/Picture/Tag/Row"]
+custom_minimum_size = Vector2(18, 18)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("14")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="Fact/Box/Picture/Tag/Row"]
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "ปลายทาง · ISS"
+
 [node name="FactTab" type="PanelContainer" parent="."]
-offset_left = 796.0
-offset_top = 94.0
+offset_left = 346.0
+offset_top = 90.0
 mouse_filter = 2
 theme_type_variation = &"FactChip"
 
@@ -353,16 +429,16 @@ text = "รู้หรือไม่?"
 ; Bottom left: the guide, the title's floating, waving astronaut.
 [node name="Guide" parent="." instance=ExtResource("5")]
 offset_left = 4.0
-offset_top = 404.0
+offset_top = 412.0
 offset_right = 144.0
-offset_bottom = 604.0
+offset_bottom = 606.0
 
 ; What the guide says. The tail points back at him.
 [node name="Speech" type="PanelContainer" parent="."]
 offset_left = 152.0
-offset_top = 440.0
+offset_top = 446.0
 offset_right = 392.0
-offset_bottom = 534.0
+offset_bottom = 540.0
 mouse_filter = 2
 theme_type_variation = &"SpeechBubble"
 
@@ -385,9 +461,9 @@ joint_mode = 2
 ; Bottom centre: MISSION STARTS IN. Full and still until LET'S GO is tapped.
 [node name="Countdown" type="PanelContainer" parent="."]
 offset_left = 404.0
-offset_top = 414.0
+offset_top = 420.0
 offset_right = 568.0
-offset_bottom = 596.0
+offset_bottom = 600.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBox_countdown")
 
@@ -420,9 +496,9 @@ vertical_alignment = 1
 
 [node name="Go" type="VBoxContainer" parent="."]
 offset_left = 580.0
-offset_top = 436.0
+offset_top = 440.0
 offset_right = 772.0
-offset_bottom = 574.0
+offset_bottom = 578.0
 alignment = 1
 theme_override_constants/separation = 8
 
@@ -450,9 +526,9 @@ autowrap_mode = 3
 ; gold star each and a faint rule between them.
 [node name="Goals" type="PanelContainer" parent="."]
 offset_left = 784.0
-offset_top = 422.0
+offset_top = 430.0
 offset_right = 1136.0
-offset_bottom = 596.0
+offset_bottom = 600.0
 mouse_filter = 2
 theme_type_variation = &"GoalPanel"
 
@@ -463,7 +539,7 @@ theme_override_constants/separation = 3
 
 [node name="GoalTab" type="PanelContainer" parent="."]
 offset_left = 796.0
-offset_top = 404.0
+offset_top = 412.0
 mouse_filter = 2
 theme_type_variation = &"GoalChip"
 
@@ -518,12 +594,12 @@ text = "เล็งให้ตรงแล้วค่อยยิง"
 
 ; Debug builds only, see Briefing.gd.
 [node name="DevHint" type="Label" parent="."]
-offset_left = 330.0
-offset_top = 380.0
-offset_right = 770.0
-offset_bottom = 398.0
+offset_left = 776.0
+offset_top = 86.0
+offset_right = 1070.0
+offset_bottom = 104.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.6, 0.65, 0.75, 1)
 text = "DEV · press 1-4 to jump to a scene"
-horizontal_alignment = 1
+horizontal_alignment = 2

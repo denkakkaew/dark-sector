@@ -23,6 +23,9 @@ const CLOSE_CONFIRM_SECONDS := 3.0
 ## Numbers in the fact are picked out in this gold, as in the reference.
 const NUMBER_COLOR := Color(1, 0.84, 0.25)
 const STAR_ICON := preload("res://assets/ui/icons/star_stud.svg")
+const SAUCER_ICON := preload("res://assets/ui/icons/saucer.svg")
+const TIMER_ICON := preload("res://assets/ui/icons/timer.svg")
+const WARNING_ICON := preload("res://assets/ui/icons/warning.svg")
 
 ## The reveal schedule, in seconds from the screen opening, one block to tune.
 const HEADER_AT := 0.00
@@ -54,9 +57,13 @@ var exit_target := Callable()
 @onready var _callsign_name: Label = $Story/Box/Callsign/Name
 @onready var _story_tab: PanelContainer = $StoryTab
 @onready var _fact_panel: PanelContainer = $Fact
-@onready var _fact: RichTextLabel = $Fact/Box/Text
+@onready var _intel: VBoxContainer = $Story/Box/Intel
+@onready var _fact: RichTextLabel = $Fact/Box/Words/Text
+@onready var _fact_count: Label = $Fact/Box/Words/More/Label
+@onready var _picture: Control = $Fact/Box/Picture
+@onready var _destination: Label = $Fact/Box/Picture/Tag/Row/Label
 @onready var _fact_tab: PanelContainer = $FactTab
-@onready var _illustration: TextureRect = $Fact/Box/Illustration
+@onready var _illustration: TextureRect = $Fact/Box/Picture/Mask/Illustration
 @onready var _guide: Control = $Guide
 @onready var _speech: PanelContainer = $Speech
 @onready var _countdown_panel: PanelContainer = $Countdown
@@ -97,10 +104,15 @@ func _ready() -> void:
 	_fact.text = highlight_numbers(GameState.quiz_entry()["fact"])
 	_tip.text = entry["tip"]
 	_fill_objectives(entry["objectives"])
+	_fill_intel(index)
+	_fact_count.text = "ข้อเท็จจริงที่ %d จาก %d · %s\nอยากรู้อีก? ดูได้ที่ปุ่ม “เรียนรู้เรื่องอวกาศ!” หน้าแรก" % [
+		GameState.quiz_variant + 1, CampaignData.quiz_count(index), CampaignData.scene_name(index)
+	]
+	_destination.text = "ปลายทาง · %s" % CampaignData.scene_name(index)
 	if ResourceLoader.exists(entry["illustration"]):
 		_illustration.texture = load(entry["illustration"])
 	else:
-		_illustration.hide()
+		_picture.hide()
 
 	if GameState.player_name.is_empty():
 		_callsign.hide()
@@ -130,6 +142,45 @@ static func highlight_numbers(fact: String) -> String:
 	var plain := fact.replace("[", "[lb]")
 	var numbers := RegEx.create_from_string("[0-9][0-9,.]*[0-9]|[0-9]")
 	return numbers.sub(plain, "[color=#%s]$0[/color]" % NUMBER_COLOR.to_html(false), true)
+
+
+## The story panel's mission intel, all read off the scene's wave table: how
+## many ships, how long, and what to watch for (`CampaignData.watch_for`).
+func _fill_intel(index: int) -> void:
+	var table := CampaignData.wave(index)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(_chip("Ships", SAUCER_ICON, "ศัตรู %d ลำ" % table["count"]))
+	row.add_child(_chip("Time", TIMER_ICON, "%d วินาที" % int(table["time_limit"])))
+	_intel.add_child(row)
+	_intel.add_child(_chip("Watch", WARNING_ICON, "ระวัง: %s" % CampaignData.watch_for(index)))
+
+
+func _chip(chip_name: String, icon: Texture2D, text: String) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.name = chip_name
+	chip.theme_type_variation = &"IntelChip"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	var picture := TextureRect.new()
+	picture.texture = icon
+	picture.custom_minimum_size = Vector2(20, 20)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := Label.new()
+	label.name = "Label"
+	label.text = text
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", Color(0.9, 0.95, 1))
+	row.add_child(picture)
+	row.add_child(label)
+	chip.add_child(row)
+	return chip
 
 
 ## One row per objective, a gold star and the line, with a faint rule between.

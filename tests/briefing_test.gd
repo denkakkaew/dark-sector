@@ -89,9 +89,9 @@ func test_the_card_shows_the_fact_the_quiz_will_ask_about() -> void:
 	for scene in range(1, CampaignData.count() + 1):
 		var variant := CampaignData.quiz_count(scene) - 1
 		var screen := await _briefing(scene, variant)
-		assert_str(screen.get_node("Fact/Box/Text").get_parsed_text()) \
+		assert_str(screen.get_node("Fact/Box/Words/Text").get_parsed_text()) \
 			.is_equal(CampaignData.quiz(scene, variant)["fact"])
-		var picture: TextureRect = screen.get_node("Fact/Box/Illustration")
+		var picture: TextureRect = screen.get_node("Fact/Box/Picture/Mask/Illustration")
 		assert_object(picture.texture).is_not_null()
 		assert_str(picture.texture.resource_path) \
 			.is_equal(CampaignData.scene(scene)["illustration"])
@@ -228,6 +228,45 @@ func test_the_facts_numbers_are_picked_out() -> void:
 	assert_str(marked).contains("[lb]x]")
 
 
+func test_the_story_panel_carries_the_real_mission_intel() -> void:
+	# Read off the wave table, never written by hand, so it cannot drift from
+	# the battle the child is about to fight.
+	for scene in range(1, CampaignData.count() + 1):
+		var screen := await _briefing(scene)
+		var table := CampaignData.wave(scene)
+		var intel := "Story/Box/Intel/"
+		assert_str(screen.get_node(intel + "Row/Ships").find_child("Label", true, false).text) \
+			.contains(str(table["count"]))
+		assert_str(screen.get_node(intel + "Row/Time").find_child("Label", true, false).text) \
+			.contains(str(int(table["time_limit"])))
+		assert_str(screen.get_node(intel + "Watch").find_child("Label", true, false).text) \
+			.contains(CampaignData.watch_for(scene))
+
+
+func test_what_to_watch_for_is_an_enemy_the_scene_really_sends() -> void:
+	for scene in range(1, CampaignData.count() + 1):
+		var table := CampaignData.wave(scene)
+		var watch := CampaignData.watch_for(scene)
+		if table["ore_carriers"] > 0:
+			assert_str(watch).contains(str(table["ore_carriers"]))
+		else:
+			var mode := CampaignData.FLIGHT_MODE_NAMES.find(watch)
+			assert_int(mode).is_greater_equal(0)
+			assert_float(table["mode_weights"][mode]).is_greater(0.0)
+
+
+func test_the_fact_card_says_which_fact_and_where() -> void:
+	var screen := await _briefing(3, 1)
+	var count: String = screen.get_node("Fact/Box/Words/More/Label").text
+	assert_str(count).contains("2 จาก %d" % CampaignData.quiz_count(3))
+	assert_str(screen.get_node("Fact/Box/Picture/Tag/Row/Label").text) \
+		.contains(CampaignData.scene_name(3))
+	# The tag sits inside the picture.
+	var picture: Rect2 = screen.get_node("Fact/Box/Picture").get_global_rect()
+	assert_bool(picture.encloses(screen.get_node("Fact/Box/Picture/Tag").get_global_rect())) \
+		.is_true()
+
+
 func test_the_controls_are_big_enough_for_a_finger() -> void:
 	var screen := await _briefing()
 	for path in ["CloseButton", "Go/GoButton"]:
@@ -254,7 +293,7 @@ func test_no_scene_overflows_a_panel_with_any_of_its_facts() -> void:
 	for scene in range(1, CampaignData.count() + 1):
 		var screen := await _briefing(scene)
 		for variant in CampaignData.quiz_count(scene):
-			screen.get_node("Fact/Box/Text").text = \
+			screen.get_node("Fact/Box/Words/Text").text = \
 				screen.highlight_numbers(CampaignData.quiz(scene, variant)["fact"])
 			await get_tree().process_frame
 			for path in PANELS:

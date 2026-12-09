@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The destination tag on the briefing's DID YOU KNOW picture: a map pin. -->
+  <path d="M16 30 C16 30 6 19.5 6 12.5 A10 10 0 0 1 26 12.5 C26 19.5 16 30 16 30 Z" fill="#ff4d5e" stroke="#8a1424" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="16" cy="12.5" r="4" fill="#ffffff"/>
+</svg>
