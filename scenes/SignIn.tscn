@@ -1,9 +1,10 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/SignIn.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="3"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/star_stud.svg" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/TitleAstronaut.tscn" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_field"]
 content_margin_left = 22.0
@@ -196,23 +197,19 @@ theme_override_styles/pressed = SubResource("StyleBox_play")
 theme_override_styles/focus = SubResource("StyleBox_play")
 text = "✔  เล่นเลย"
 
-; The astronaut beside the keys (tracker ticket 8), standing in the left margin
-; and over the frame's lower-left corner, where the shorter rows leave the frame
-; empty: below Kedmanee's full-width second row (y 420 on the 648 canvas, with 4px
-; kept for the float) and left of the first key of row 4 (x 147). SignIn.gd loads the art (assets/ui/characters/astronaut.png) and hides
-; this if it is missing. Never takes a touch: it overlaps the frame, not a key,
-; and tests/sign_in_keyboard_test.gd checks that on every page.
-[node name="Astronaut" type="TextureRect" parent="."]
+; The astronaut beside the keys (tracker ticket 8): the title's floating, waving
+; 3D astronaut (TitleAstronaut.tscn), in the left margin and over the frame's
+; lower-left corner, where the shorter rows leave the frame empty: below
+; Kedmanee's full-width second row (y 420 on the 648 canvas) and left of the
+; first key of row 4 (x 147). He floats and waves inside this box, never out of
+; it. Never takes a touch: it overlaps the frame, not a key, and
+; tests/sign_in_keyboard_test.gd checks that on every page.
+[node name="Astronaut" parent="." instance=ExtResource("5")]
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 0.0
 offset_top = -220.0
 offset_right = 145.0
 offset_bottom = -6.0
-mouse_filter = 2
-texture_filter = 5
-expand_mode = 1
-stretch_mode = 5
 
 [node name="BackButton" type="Button" parent="."]
 offset_left = 24.0

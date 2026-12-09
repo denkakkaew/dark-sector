@@ -1,6 +1,6 @@
 extends RefCounted
-## Trim-and-cap for generated UI art: the logo (tools/prepare_logo.gd) and the
-## sign-in astronaut (tools/prepare_astronaut.gd). Generated pictures arrive on a
+## Trim-and-cap for generated UI art, used by the logo (tools/prepare_logo.gd).
+## Generated pictures arrive on a
 ## big empty canvas at whatever size the generator chose; this cuts each down to
 ## its own silhouette, so a TextureRect's box is the picture and not a margin of
 ## nothing, and caps it so the repository is not carrying pixels no panel shows.

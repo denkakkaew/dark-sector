@@ -3,8 +3,9 @@ Dark Sector — the title screen's waving astronaut.
 
     planning/characters/astronaut_2k.glb -> assets/object/astronaut/astronaut.glb
 
-The source is an image-to-3D model of the sign-in astronaut
-(`assets/ui/characters/astronaut.png`): one textured mesh of ~1.8M faces, no
+The source is an image-to-3D model of the generated astronaut picture
+(`planning/characters/astronaut_2k.png`, prompt in tools/character_prompts.md):
+one textured mesh of ~1.8M faces, no
 skeleton, already standing in the waving pose with its left arm up. This script
 turns it into something the title can play:
 

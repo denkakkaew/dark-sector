@@ -625,24 +625,23 @@ func test_the_decorations_never_cover_a_key() -> void:
 
 
 func test_the_astronaut_never_takes_a_touch() -> void:
-	assert_int((_screen.get_node("Astronaut") as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	var astronaut := _screen.get_node("Astronaut") as Control
+	var controls: Array[Node] = [astronaut]
+	controls.append_array(astronaut.find_children("*", "Control", true, false))
+	for control: Control in controls:
+		assert_int(control.mouse_filter).override_failure_message(
+			"%s catches touches meant for the keys" % control.name).is_equal(Control.MOUSE_FILTER_IGNORE)
 
 
-func test_the_astronaut_art_is_a_high_resolution_cut_out() -> void:
-	# Generated art (tools/character_prompts.md), prepared by tools/prepare_astronaut.gd.
-	assert_bool(ResourceLoader.exists(SignInScript.ASTRONAUT_PATH)).override_failure_message(
-		"no astronaut art yet at %s — generate it from tools/character_prompts.md"
-		% SignInScript.ASTRONAUT_PATH).is_true()
-	if not ResourceLoader.exists(SignInScript.ASTRONAUT_PATH):
-		return
-	var image := (load(SignInScript.ASTRONAUT_PATH) as Texture2D).get_image()
-	assert_int(image.get_height()).is_greater_equal(1024)
-	assert_bool(image.has_mipmaps()).is_true()
-	if image.is_compressed():
-		image.decompress()
-	var w := image.get_width() - 1
-	var h := image.get_height() - 1
-	for corner in [Vector2i(0, 0), Vector2i(w, 0), Vector2i(0, h), Vector2i(w, h)]:
-		assert_float(image.get_pixelv(corner).a).override_failure_message(
-			"the astronaut has an opaque corner: it kept its background").is_less(0.05)
-	assert_bool(_screen.get_node("Astronaut").visible).is_true()
+func test_the_astronaut_waves_and_floats_as_on_the_title() -> void:
+	# The title's 3D astronaut (TitleAstronaut.tscn), not a still picture.
+	var astronaut := _screen.get_node("Astronaut")
+	assert_bool(astronaut.visible).is_true()
+	assert_str(astronaut.scene_file_path).is_equal("res://scenes/TitleAstronaut.tscn")
+	var player: AnimationPlayer = astronaut.player
+	assert_bool(player.is_playing()).is_true()
+	assert_str(String(player.current_animation)).is_equal("wave")
+	var before: Transform3D = astronaut.pivot.transform
+	astronaut._float(1.5)
+	assert_bool(astronaut.pivot.transform.is_equal_approx(before)).override_failure_message(
+		"the astronaut stands still").is_false()

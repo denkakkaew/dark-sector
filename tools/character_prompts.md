@@ -1,22 +1,23 @@
-# Sign-in astronaut — image prompt
+# Astronaut — image prompt
 
-The sign-in screen's astronaut (requirements tracker item 8) is generated art,
-matched to the approved reference `planning/2. Sign-In screen.png`. One picture,
-**transparent PNG**:
+The astronaut who waves on the title and the sign-in screen (requirements tracker
+item 8) started as generated art, matched to the approved reference
+`planning/2. Sign-In screen.png`. That picture is now only the first step: it was
+turned into a 3D model, which is what both screens show.
 
-| File (in the gitignored `planning/characters/`) | Size to ask for | Becomes |
+| Step | File | Made by |
 |---|---|---|
-| `astronaut_2k.png` | ≥ 1400 px tall, portrait | `assets/ui/characters/astronaut.png` |
+| Picture, transparent PNG, ≥ 1400 px tall | `planning/characters/astronaut_2k.png` (gitignored) | the prompt below |
+| 3D model | `planning/characters/astronaut_2k.glb` (gitignored) | an image-to-3D generator, from that picture |
+| Rigged, waving model | `assets/object/astronaut/astronaut.glb` | `blender/export_astronaut.py` |
 
-Then run `godot --headless --path . -s tools/prepare_astronaut.gd` (it trims the
-empty canvas and caps the height at 1280), let Godot reimport (keep
-`mipmaps/generate=true` in the `.import`), and run `tests/sign_in_keyboard_test.gd`.
+Replacing the astronaut means redoing all three steps. Re-measure the arm joints in
+`export_astronaut.py` (its docstring says how) whenever the model changes.
 
-**Where it goes:** the bottom-left corner of the screen, about 145 × 214 of the
-1152 × 648 canvas. It stands in the left margin and over the corner of the
-keyboard's frame. It faces right, toward the keys. A wide pose (an arm stretched
-far out, a flag) gets shrunk to fit that box, so keep the silhouette compact and
-upright: roughly 2 : 3, width to height.
+**How it is used:** standing, compact and upright, roughly 2 : 3 width to height,
+facing right with one hand raised. On the sign-in screen he floats in a narrow box in
+the bottom-left corner (about 145 × 214 of the 1152 × 648 canvas), so a wide pose
+(an arm stretched far out, a flag) would make him tiny there.
 
 ## Prompt
 
@@ -33,5 +34,5 @@ upright: roughly 2 : 3, width to height.
 > no text.
 
 If the first attempt comes back with a background, ask again for a
-"transparent background PNG, cut-out, no backdrop". The test fails an astronaut
-with opaque corners, because it would draw as a rectangle of another sky.
+"transparent background PNG, cut-out, no backdrop": a backdrop gets modelled into
+the 3D model as a slab behind him.

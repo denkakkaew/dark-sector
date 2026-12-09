@@ -58,11 +58,13 @@ func _ready() -> void:
 	body.position.y = -middle_height
 	pivot.add_child(body)
 	if unlit:
+		# Set on the model's own material, shared by every screen that shows it
+		# (all of them want it unlit). A per-instance override copy does the same
+		# on screen, but freeing one logs an error under the headless test runner.
 		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 			for surface in mesh.mesh.get_surface_count():
-				var material := mesh.get_active_material(surface).duplicate() as BaseMaterial3D
+				var material := mesh.get_active_material(surface) as BaseMaterial3D
 				material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				mesh.set_surface_override_material(surface, material)
 	player = body.find_child("AnimationPlayer", true, false)
 	player.get_animation(ANIMATION).loop_mode = Animation.LOOP_LINEAR
 	player.play(ANIMATION)

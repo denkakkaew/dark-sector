@@ -129,14 +129,6 @@ const BACK_TO_ENGLISH_LABEL := "ABC"
 @onready var _keys: VBoxContainer = $Layout/Column/Frame/Inset/Box/Keyboard/Keys
 @onready var _controls: HBoxContainer = $Layout/Column/Frame/Inset/Box/Keyboard/Controls
 @onready var _back_button: Button = $BackButton
-@onready var _astronaut: TextureRect = $Astronaut
-
-## The astronaut beside the keys (ticket 8). Generated art, prepared by
-## tools/prepare_astronaut.gd from the prompt in tools/character_prompts.md.
-const ASTRONAUT_PATH := "res://assets/ui/characters/astronaut.png"
-## How far the astronaut floats up and down, and how long one way takes.
-const ASTRONAUT_FLOAT := 4.0
-const ASTRONAUT_FLOAT_SECONDS := 1.8
 
 var mode: Mode = Mode.THAI
 var shift: Shift = Shift.OFF
@@ -175,7 +167,6 @@ func _ready() -> void:
 	_play_button.pressed.connect(_play)
 	_back_button.pressed.connect(_on_back_pressed)
 	_refresh_editing()
-	_show_astronaut()
 
 
 # --- Public: the keyboard's actions, also used by tests and tools/ShootScreen ---
@@ -502,20 +493,6 @@ func _refresh_editing() -> void:
 		var armed := clear_armed()
 		_clear_key.theme_type_variation = &"KeyDanger" if armed else &"KeyClear"
 		_clear_key.text = CLEAR_CONFIRM_LABEL if armed else CLEAR_LABEL
-
-
-## Shows the astronaut, floating gently, or hides the slot if the art is not in
-## yet — a missing picture is a warning, never a broken sign-in screen.
-func _show_astronaut() -> void:
-	if not ResourceLoader.exists(ASTRONAUT_PATH):
-		push_warning("no astronaut art at %s; see tools/character_prompts.md" % ASTRONAUT_PATH)
-		_astronaut.hide()
-		return
-	_astronaut.texture = load(ASTRONAUT_PATH)
-	var rest := _astronaut.position.y
-	var bob := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob.tween_property(_astronaut, "position:y", rest - ASTRONAUT_FLOAT, ASTRONAUT_FLOAT_SECONDS)
-	bob.tween_property(_astronaut, "position:y", rest, ASTRONAUT_FLOAT_SECONDS)
 
 
 func _play() -> void:

@@ -34,4 +34,7 @@ transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.965
 [node name="Camera" type="Camera3D" parent="Viewport"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.98, 6)
 projection = 1
-size = 2.4
+; Framed by width (1.935 = 2.4 tall in the title's 250x310 box), so a narrower
+; box, like the sign-in screen's, shrinks the character instead of cutting off its sides.
+keep_aspect = 0
+size = 1.935
