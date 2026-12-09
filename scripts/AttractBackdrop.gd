@@ -20,11 +20,25 @@ const IMAGE_PATH := DestinationBackdrop.IMAGE_PATH
 ## Seconds a destination is held before it starts giving way to the next.
 const HOLD: float = 6.0
 const FADE: float = 2.2
-## How strongly the photograph is allowed to show. It is behind the logo art,
-## the Thai tagline and the one button that matters; at full strength the START
-## button loses its edge against Earth's day side. The logo carries its own dark
-## outline and badge, so it is the button, not the logo, that sets this.
-const IMAGE_ALPHA: float = 0.5
+const GRADE := preload("res://assets/shaders/attract_grade.gdshader")
+
+## How the title's backdrop holds up in a bright exhibition hall (tracker ticket
+## 3). These are the knobs to turn at the kiosk, under its real lighting; all
+## five are shader or alpha values, so none needs the stills re-shot. Tickets 14
+## and 57 (venue brightness, staff settings) are expected to drive them from a
+## configuration file — keep them here, together, for that.
+##
+## How strongly the photograph shows over the near-black backdrop. Nearly full:
+## the menu is opaque pills and the logo carries its own outline, so the scenery
+## no longer has to be dimmed for them. The `Shade` in Title.tscn darkens only
+## the middle, behind the logo and the menu, to keep them first.
+@export_range(0.0, 1.0) var image_alpha: float = 0.92
+## Shadow lift (a gamma; lower = brighter darks). See attract_grade.gdshader.
+@export_range(0.3, 1.0) var lift: float = 0.8
+## Local contrast: edges of the station, Earth's limb, the buildings.
+@export_range(0.0, 2.0) var clarity: float = 0.6
+@export_range(0.5, 2.0) var contrast: float = 1.08
+@export_range(0.0, 2.0) var saturation: float = 1.15
 
 @onready var _caption: Label = $Caption
 @onready var _destination: Label = $Caption/Destination
@@ -46,8 +60,21 @@ func _ready() -> void:
 		_caption.hide()
 		return
 
+	# One material for both layers: they are the same photographs graded the
+	# same way, and a cross-fade between two grades would read as a flicker.
+	var grade := ShaderMaterial.new()
+	grade.shader = GRADE
+	grade.set_shader_parameter("lift", lift)
+	grade.set_shader_parameter("clarity", clarity)
+	grade.set_shader_parameter("contrast", contrast)
+	grade.set_shader_parameter("saturation", saturation)
+
 	for i in 2:
 		var layer := TextureRect.new()
+		layer.material = grade
+		# The grade's clarity reads a lower mip level; without a mipmapped filter
+		# that read returns the full-size image and the effect does nothing.
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		# The stills are 16:9, as is the screen this is built for, so "covered"
@@ -62,7 +89,7 @@ func _ready() -> void:
 		_layers.append(layer)
 
 	_layers[0].texture = _textures[0]
-	_layers[0].modulate.a = IMAGE_ALPHA
+	_layers[0].modulate.a = image_alpha
 	_set_caption(0)
 	_cycle()
 
@@ -108,7 +135,7 @@ func _advance() -> void:
 	move_child(incoming, _layers.size() - 1)
 
 	var fade := create_tween().set_parallel(true)
-	fade.tween_property(incoming, "modulate:a", IMAGE_ALPHA, FADE)
+	fade.tween_property(incoming, "modulate:a", image_alpha, FADE)
 	fade.tween_property(_layers[_front], "modulate:a", 0.0, FADE)
 
 	# The words change at the darkest point of the dissolve, where neither

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/Title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
@@ -7,6 +7,34 @@
 [ext_resource type="Texture2D" path="res://assets/ui/logo/logo_ribbon.png" id="5"]
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/SettingsPanel.tscn" id="7"]
+
+; The Shade below: darkest behind the logo and the menu, nothing by the edges.
+[sub_resource type="Gradient" id="Gradient_shade"]
+offsets = PackedFloat32Array(0, 0.45, 0.8)
+colors = PackedColorArray(0.01, 0.015, 0.04, 0.42, 0.01, 0.015, 0.04, 0.3, 0.01, 0.015, 0.04, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_shade"]
+gradient = SubResource("Gradient_shade")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+; The CornerShade below: under the destination caption, which is drawn on the
+; photograph itself in the destination's own accent colour — grey Moon words on
+; grey rock, red Mars words on orange sand, without it.
+[sub_resource type="Gradient" id="Gradient_corner"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.01, 0.015, 0.04, 0.72, 0.01, 0.015, 0.04, 0.55, 0.01, 0.015, 0.04, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_corner"]
+gradient = SubResource("Gradient_corner")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(1, 1)
+fill_to = Vector2(0, 1)
 
 ; The main menu, laid out after the splash reference: logo, then START,
 ; SIGN IN and SETTINGS down the middle, LEARN and the board bottom-left. The
@@ -32,6 +60,21 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("3")
 
+; Bottom-right, behind the caption and the version stamp: an ellipse centred on
+; the corner, stretched wide because the words are.
+[node name="CornerShade" type="TextureRect" parent="Attract"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -620.0
+offset_top = -230.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_corner")
+expand_mode = 1
+
 ; Bottom-right, right-aligned above the version stamp: the bottom-left corner
 ; belongs to the LEARN and board tiles now, as in the reference.
 [node name="Caption" type="Label" parent="Attract"]
@@ -46,7 +89,9 @@ offset_bottom = -88.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_font_sizes/font_size = 17
-theme_override_colors/font_color = Color(0.62, 0.7, 0.84, 1)
+theme_override_colors/font_color = Color(0.78, 0.84, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.9)
+theme_override_constants/outline_size = 5
 text = "ภารกิจที่ 1 จาก 4"
 horizontal_alignment = 2
 
@@ -67,8 +112,24 @@ horizontal_alignment = 2
 ; screen has something moving on it. Its own Earth photograph is turned off
 ; here: the attract cycle above is already showing a world, and two of them
 ; stacked read as fog.
+; Ticket 3 (a bright exhibition hall): the photograph runs at nearly full
+; strength and is darkened only here, in the middle, behind the logo and the
+; menu — so they stay first while the Earth's limb, the station deck and the
+; ships out at the sides stay bright. A radial gradient stretched to the screen,
+; so an ellipse. Below the ships, so they cross it at full strength.
+[node name="Shade" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_shade")
+expand_mode = 1
+
 [node name="SpaceBackdrop" parent="." instance=ExtResource("2")]
 image_opacity = 0.0
+ship_opacity = 1.0
+ship_width_range = Vector2(110, 170)
+lane_range = Vector2(0.11, 0.3)
+ship_outline = 5.0
 
 [node name="Layout" type="MarginContainer" parent="."]
 anchor_right = 1.0
@@ -251,7 +312,9 @@ offset_bottom = -8.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.45, 0.5, 0.6, 1)
+theme_override_colors/font_color = Color(0.62, 0.67, 0.78, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.9)
+theme_override_constants/outline_size = 4
 text = "v1.0"
 horizontal_alignment = 2
 

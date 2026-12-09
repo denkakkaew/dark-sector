@@ -32,6 +32,13 @@ const ALIEN := preload("res://assets/backdrop/alien_ship_side.png")
 @export var lane_range := Vector2(0.06, 0.18)
 @export var bob_amplitude: float = 9.0
 @export var bob_rate: float = 0.5
+## A dark outline around each ship, in texels of the sprite. Off (0) behind the
+## briefing and the quiz, where the ships are faint scenery; the title turns it
+## on, so its full-strength ships keep their shape over a bright still.
+@export_range(0.0, 16.0) var ship_outline: float = 0.0
+
+const OUTLINE := preload("res://assets/shaders/sprite_outline.gdshader")
+var _outline_material: ShaderMaterial
 
 @onready var _image: TextureRect = $Image
 @onready var _traffic: Control = $Traffic
@@ -41,6 +48,10 @@ var _ships: Array[Dictionary] = []
 
 func _ready() -> void:
 	_image.modulate.a = image_opacity
+	if ship_outline > 0.0:
+		_outline_material = ShaderMaterial.new()
+		_outline_material.shader = OUTLINE
+		_outline_material.set_shader_parameter("width", ship_outline)
 	for i in ship_count:
 		_add_ship(i, ship_count)
 
@@ -50,6 +61,7 @@ func _add_ship(index: int, total: int) -> void:
 	var sprite := Sprite2D.new()
 	sprite.texture = ALIEN
 	sprite.modulate.a = ship_opacity
+	sprite.material = _outline_material
 
 	var width := randf_range(ship_width_range.x, ship_width_range.y)
 	sprite.scale = Vector2.ONE * (width / float(ALIEN.get_width()))
