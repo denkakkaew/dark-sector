@@ -58,7 +58,6 @@ When adding features, keep these three subsystems (sign-in, timer, ranking) as d
 - **The mission briefing is one screen** (tracker tickets 9–12, after `planning/3. Mission Briefing (per scene) — story + space fact.png`), on `menu_theme.tres` and fixed canvas offsets:
   - **What it holds:** scene badge, header and a ✕ along the top. The story (blue `BriefPanel`) sits left and the DID YOU KNOW card (green `FactPanel`, the drawn fact plus the scene's `illustration`) right, with the destination photo between them. Along the bottom are the floating, waving astronaut (`TitleAstronaut.tscn`) with a speech bubble, the countdown ring (`CountdownRing.gd`), LET'S GO (`GoldPill`) and the three objectives (purple `GoalPanel`), then the tip bar.
   - **Look, after the reference:**
-    - A thin glowing `ScreenFrame` runs round the whole screen.
     - The heading sits in a `HeaderPanel` between two gold stars.
     - Each panel's heading is a tab (`StoryTab`, `FactTab`, `GoalTab`) sitting across the panel's top border, with an icon: book, bulb, target. Panels carry 30 px of top padding, so content clears their tab; a test checks each tab sits on its own panel and touches nothing else.
     - The fact is a `RichTextLabel` whose numbers `highlight_numbers()` turns gold.

@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=49 format=3]
+[gd_resource type="Theme" load_steps=48 format=3]
 
 ; The menu's look, shared by the title, its settings panel and the space-facts
 ; screen, after the splash reference (planning/1. Title Splash screen.png):
@@ -22,8 +22,7 @@
 ;                after the briefing reference: blue (the story), green (DID YOU
 ;                KNOW?) and purple (YOUR OBJECTIVES), each with a matching
 ;                BriefChip / FactChip / GoalChip tab across its top border.
-;   HeaderPanel / ScreenFrame — the briefing's heading panel and the thin glowing
-;                frame around the whole screen.
+;   HeaderPanel — the briefing's heading panel, between two gold stars.
 ;   BriefBadge / TipBar / SpeechBubble — the briefing's scene badge and header,
 ;                its tip strip, and the guide's speech bubble.
 ;   CloseButton / CloseArmed — the briefing's round ✕, and the same button red
@@ -832,20 +831,6 @@ corner_radius_bottom_left = 24
 shadow_color = Color(0.2, 0.5, 1, 0.4)
 shadow_size = 12
 
-[sub_resource type="StyleBoxFlat" id="screen_frame"]
-draw_center = false
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.35, 0.62, 1, 0.55)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
-shadow_color = Color(0.2, 0.5, 1, 0.18)
-shadow_size = 8
-
 [resource]
 GoldPill/base_type = &"Button"
 GoldPill/colors/font_color = Color(0.29, 0.13, 0.02, 1)
@@ -970,8 +955,6 @@ GoalChip/base_type = &"PanelContainer"
 GoalChip/styles/panel = SubResource("goal_chip")
 HeaderPanel/base_type = &"PanelContainer"
 HeaderPanel/styles/panel = SubResource("header_panel")
-ScreenFrame/base_type = &"Panel"
-ScreenFrame/styles/panel = SubResource("screen_frame")
 SpeechBubble/base_type = &"PanelContainer"
 SpeechBubble/styles/panel = SubResource("speech_bubble")
 CloseButton/base_type = &"Button"

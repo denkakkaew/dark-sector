@@ -114,17 +114,6 @@ ship_width_range = Vector2(110, 170)
 lane_range = Vector2(0.2, 0.48)
 ship_outline = 5.0
 
-; A thin glowing frame around the whole screen, as in the reference.
-[node name="Frame" type="Panel" parent="."]
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 5.0
-offset_top = 5.0
-offset_right = -5.0
-offset_bottom = -5.0
-mouse_filter = 2
-theme_type_variation = &"ScreenFrame"
-
 ; Top left: which mission, of how many, and where.
 [node name="Badge" type="PanelContainer" parent="."]
 offset_left = 14.0
