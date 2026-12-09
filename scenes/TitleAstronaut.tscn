@@ -1,14 +1,17 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
-[ext_resource type="Script" path="res://scripts/TitleAstronaut.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/TitleCharacter.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/object/astronaut/astronaut.glb" id="2"]
 
-; The title's floating, waving astronaut. TitleAstronaut.gd hangs the model in
-; Stage and shows the viewport in Picture. The camera is orthographic, framing
-; the 1.9-unit model (origin between its feet) with room for the wave's reach,
-; his lean and his drift.
+; The title's floating, waving astronaut, left of the menu. TitleCharacter.gd
+; hangs the model in Stage and shows the viewport in Picture. Drawn unlit: its
+; texture is a painting with its own shading. The camera is orthographic,
+; framing the 1.9-unit model (origin between its feet) with room for the wave's
+; reach, his lean and his drift.
 [node name="TitleAstronaut" type="Control"]
 mouse_filter = 2
 script = ExtResource("1")
+model = ExtResource("2")
 
 [node name="Picture" type="TextureRect" parent="."]
 anchor_right = 1.0

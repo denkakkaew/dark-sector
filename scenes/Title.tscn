@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/Title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/SettingsPanel.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenes/TitleAstronaut.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/TitleAlien.tscn" id="9"]
 
 ; The Shade below: darkest behind the logo and the menu, nothing by the edges.
 [sub_resource type="Gradient" id="Gradient_shade"]
@@ -134,7 +135,7 @@ ship_outline = 5.0
 
 ; The waving astronaut: left of the logo and menu, above the LEARN and RANK
 ; tiles, waving in toward the middle. Decoration only;
-; tests/title_astronaut_test.gd keeps it off every button and label.
+; tests/title_characters_test.gd keeps it off every button and label.
 [node name="Astronaut" parent="." instance=ExtResource("8")]
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -142,6 +143,19 @@ offset_left = 70.0
 offset_top = -508.0
 offset_right = 320.0
 offset_bottom = -198.0
+
+; The waving green alien: the astronaut's mirror image, right of the logo and
+; menu, above the destination caption. Decoration only, like the astronaut.
+[node name="Alien" parent="." instance=ExtResource("9")]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -310.0
+offset_top = -508.0
+offset_right = -60.0
+offset_bottom = -198.0
+grow_horizontal = 0
 
 [node name="Layout" type="MarginContainer" parent="."]
 anchor_right = 1.0
