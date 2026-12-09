@@ -605,11 +605,7 @@ func test_the_astronaut_never_takes_a_touch() -> void:
 	assert_int((_screen.get_node("Astronaut") as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 
 
-## Skipped — and reported as skipped — only until the generated art is first
-## dropped in; after that a missing or opaque astronaut is a failure.
-func test_the_astronaut_art_is_a_high_resolution_cut_out(
-		do_skip := not ResourceLoader.exists(SignInScript.ASTRONAUT_PATH),
-		skip_reason := "the astronaut art is not generated yet (tools/character_prompts.md)") -> void:
+func test_the_astronaut_art_is_a_high_resolution_cut_out() -> void:
 	# Generated art (tools/character_prompts.md), prepared by tools/prepare_astronaut.gd.
 	assert_bool(ResourceLoader.exists(SignInScript.ASTRONAUT_PATH)).override_failure_message(
 		"no astronaut art yet at %s — generate it from tools/character_prompts.md"
