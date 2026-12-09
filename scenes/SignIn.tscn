@@ -67,18 +67,35 @@ theme_override_colors/font_color = Color(1, 0.94, 0.78, 1)
 text = "ใครจะมาปกป้องโลก?"
 horizontal_alignment = 1
 
-[node name="Prompt" type="Label" parent="Layout/Column"]
+; One framed panel holds the whole sign-in, as in the reference
+; (planning/2. Sign-In screen.png): the prompt, the name field and the keyboard,
+; with PLAY below it. A thick, glowing blue rim (SignInFrame in the menu theme)
+; around a deeper navy inset (SignInInset) — the reference's two-tone frame — with
+; gold star studs on the rim. The theme is set here so every key inside can pick
+; its look by theme_type_variation.
+[node name="Frame" type="PanelContainer" parent="Layout/Column"]
+size_flags_horizontal = 4
+theme = ExtResource("3")
+theme_type_variation = &"SignInFrame"
+
+[node name="Inset" type="PanelContainer" parent="Layout/Column/Frame"]
+theme_type_variation = &"SignInInset"
+
+[node name="Box" type="VBoxContainer" parent="Layout/Column/Frame/Inset"]
+theme_override_constants/separation = 8
+
+[node name="Prompt" type="Label" parent="Layout/Column/Frame/Inset/Box"]
 theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.72, 0.82, 0.95, 1)
 text = "พิมพ์ชื่อของคุณ ผู้พิทักษ์:"
 horizontal_alignment = 1
 
-[node name="FieldBox" type="CenterContainer" parent="Layout/Column"]
+[node name="FieldBox" type="CenterContainer" parent="Layout/Column/Frame/Inset/Box"]
 
 ; `max_length` is set from Leaderboard.NAME_LIMIT at runtime so the field and the
 ; board's name column can never disagree about how long a call-sign can be.
-[node name="NameField" type="LineEdit" parent="Layout/Column/FieldBox"]
-custom_minimum_size = Vector2(560, 66)
+[node name="NameField" type="LineEdit" parent="Layout/Column/Frame/Inset/Box/FieldBox"]
+custom_minimum_size = Vector2(640, 62)
 theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBox_field")
 theme_override_styles/focus = SubResource("StyleBox_field")
@@ -86,8 +103,91 @@ placeholder_text = "ชื่อเรียก"
 alignment = 1
 caret_blink = true
 
+; Rows of keys are generated into this by SignIn.gd — see the note there about
+; why the kiosk needs its own keyboard rather than the engine's. As wide as the
+; widest row (13 keys), so the frame keeps one size on every page.
+[node name="Keyboard" type="VBoxContainer" parent="Layout/Column/Frame/Inset/Box"]
+custom_minimum_size = Vector2(930, 0)
+theme_override_constants/separation = 6
+
+; Four rows' height whatever the page shows (English has three, the number pad
+; four short ones), so the field above and PLAY below never jump when switching.
+; Centred, so a shorter page sits in the middle of the frame, not against an edge.
+[node name="Keys" type="VBoxContainer" parent="Layout/Column/Frame/Inset/Box/Keyboard"]
+custom_minimum_size = Vector2(0, 234)
+theme_override_constants/separation = 6
+alignment = 1
+
+; Shift, 123, ไทย|EN, space, ◄ ►, clear — the same on every page. ⌫ ends the
+; last row of keys above.
+[node name="Controls" type="HBoxContainer" parent="Layout/Column/Frame/Inset/Box/Keyboard"]
+theme_override_constants/separation = 6
+alignment = 1
+
+; Gold star studs on the rim, sitting on its top and bottom edges near the
+; corners — never over a key or the field. Decoration only: they take no touch.
+[node name="Studs" type="Control" parent="Layout/Column/Frame"]
+mouse_filter = 2
+
+[node name="StudTopLeft" type="TextureRect" parent="Layout/Column/Frame/Studs"]
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 26.0
+offset_top = -14.0
+offset_right = 48.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudTopRight" type="TextureRect" parent="Layout/Column/Frame/Studs"]
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = -48.0
+offset_top = -14.0
+offset_right = -26.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudBottomLeft" type="TextureRect" parent="Layout/Column/Frame/Studs"]
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_left = 26.0
+offset_top = -8.0
+offset_right = 48.0
+offset_bottom = 14.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudBottomRight" type="TextureRect" parent="Layout/Column/Frame/Studs"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -48.0
+offset_top = -8.0
+offset_right = -26.0
+offset_bottom = 14.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+; Under the panel, as in the reference: type the name, then press PLAY.
 [node name="PlayButton" type="Button" parent="Layout/Column"]
-custom_minimum_size = Vector2(300, 68)
+custom_minimum_size = Vector2(300, 64)
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBox_play")
@@ -95,101 +195,6 @@ theme_override_styles/hover = SubResource("StyleBox_play")
 theme_override_styles/pressed = SubResource("StyleBox_play")
 theme_override_styles/focus = SubResource("StyleBox_play")
 text = "✔  เล่นเลย"
-
-; The keyboard's frame, after the sign-in reference (tracker ticket 8): a thick,
-; glowing blue rim (KeyboardFrame in the menu theme) around a deeper navy inset
-; (KeyboardInset) — the reference's two-tone frame — with gold star studs on the
-; rim. The theme is set here so every key inside can pick its look by
-; theme_type_variation.
-[node name="KeyboardFrame" type="PanelContainer" parent="Layout/Column"]
-size_flags_horizontal = 4
-theme = ExtResource("3")
-theme_type_variation = &"KeyboardFrame"
-
-[node name="KeyboardInset" type="PanelContainer" parent="Layout/Column/KeyboardFrame"]
-theme_type_variation = &"KeyboardInset"
-
-; Rows of keys are generated into this by SignIn.gd — see the note there about
-; why the kiosk needs its own keyboard rather than the engine's. As wide as the
-; widest row (13 keys), so the frame keeps one size on every page.
-[node name="Keyboard" type="VBoxContainer" parent="Layout/Column/KeyboardFrame/KeyboardInset"]
-custom_minimum_size = Vector2(930, 0)
-theme_override_constants/separation = 6
-
-; Four rows' height whatever the page shows (English has three, the number pad
-; four short ones), so the field and PLAY above never jump when switching.
-; Centred, so a shorter page sits in the middle of the frame, not against an edge.
-[node name="Keys" type="VBoxContainer" parent="Layout/Column/KeyboardFrame/KeyboardInset/Keyboard"]
-custom_minimum_size = Vector2(0, 234)
-theme_override_constants/separation = 6
-alignment = 1
-
-; Shift, 123, ไทย|EN, space, ◄ ►, clear, backspace — the same on every page.
-[node name="Controls" type="HBoxContainer" parent="Layout/Column/KeyboardFrame/KeyboardInset/Keyboard"]
-theme_override_constants/separation = 6
-alignment = 1
-
-; Gold star studs on the rim, sitting on its top and bottom edges near the
-; corners — never over a key (the keys start below the top edge's star and end
-; above the bottom one's). Decoration only: they take no touch.
-[node name="Studs" type="Control" parent="Layout/Column/KeyboardFrame"]
-mouse_filter = 2
-
-[node name="StudTopLeft" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
-offset_left = 26.0
-offset_top = -14.0
-offset_right = 48.0
-offset_bottom = 8.0
-mouse_filter = 2
-texture = ExtResource("4")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="StudTopRight" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
-anchor_left = 1.0
-anchor_top = 0.0
-anchor_right = 1.0
-anchor_bottom = 0.0
-offset_left = -48.0
-offset_top = -14.0
-offset_right = -26.0
-offset_bottom = 8.0
-mouse_filter = 2
-texture = ExtResource("4")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="StudBottomLeft" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
-anchor_left = 0.0
-anchor_top = 1.0
-anchor_right = 0.0
-anchor_bottom = 1.0
-offset_left = 26.0
-offset_top = -8.0
-offset_right = 48.0
-offset_bottom = 14.0
-mouse_filter = 2
-texture = ExtResource("4")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="StudBottomRight" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -48.0
-offset_top = -8.0
-offset_right = -26.0
-offset_bottom = 14.0
-mouse_filter = 2
-texture = ExtResource("4")
-expand_mode = 1
-stretch_mode = 5
 
 ; The astronaut beside the keys (tracker ticket 8), standing in the left margin
 ; and over the frame's lower-left corner, where the shorter rows leave the frame

@@ -12,7 +12,8 @@
 extends GdUnitTestSuite
 
 const SIGN_IN := "res://scenes/SignIn.tscn"
-const KEYBOARD := "Layout/Column/KeyboardFrame/KeyboardInset/Keyboard"
+const FRAME := "Layout/Column/Frame"
+const KEYBOARD := FRAME + "/Inset/Box/Keyboard"
 const SignInScript := preload("res://scripts/SignIn.gd")
 
 ## TIS 820-2538 (Kedmanee), written out independently of SignIn.gd: the QWERTY
@@ -48,7 +49,7 @@ func before_test() -> void:
 
 
 func _field() -> LineEdit:
-	return _screen.get_node("Layout/Column/FieldBox/NameField")
+	return _screen.get_node(FRAME + "/Inset/Box/FieldBox/NameField")
 
 
 func _control(node_name: String) -> Button:
@@ -385,9 +386,9 @@ func test_the_keyboard_wears_the_sign_in_reference_look() -> void:
 	# planning/2. Sign-In screen.png: navy keys, bright blue shift/space/123, a
 	# purple CLEAR, all inside a framed panel. Each look is a menu-theme variation,
 	# so a key left on Godot's default grey would mean a variation name typo.
-	var frame: PanelContainer = _screen.get_node("Layout/Column/KeyboardFrame")
-	assert_str(String(frame.theme_type_variation)).is_equal("KeyboardFrame")
-	assert_object(frame.get_theme_stylebox("panel", "KeyboardFrame")).is_not_null()
+	var frame: PanelContainer = _screen.get_node(FRAME)
+	assert_str(String(frame.theme_type_variation)).is_equal("SignInFrame")
+	assert_object(frame.get_theme_stylebox("panel", "SignInFrame")).is_not_null()
 	for row in _screen.get_node(KEYBOARD + "/Keys").get_children():
 		for key in row.get_children():
 			assert_str(String((key as Button).theme_type_variation)).is_equal("KeyCap")
@@ -404,7 +405,7 @@ func test_the_keyboard_wears_the_sign_in_reference_look() -> void:
 
 
 func test_the_frame_keeps_one_size_on_every_page() -> void:
-	var frame: Control = _screen.get_node("Layout/Column/KeyboardFrame")
+	var frame: Control = _screen.get_node(FRAME)
 	await get_tree().process_frame
 	var expected := frame.get_combined_minimum_size()
 	for mode in [SignInScript.Mode.ENGLISH, SignInScript.Mode.NUMBERS, SignInScript.Mode.THAI]:
@@ -549,12 +550,31 @@ func test_arming_clear_moves_nothing() -> void:
 
 # --- The frame and the astronaut (ticket 8) ---
 
+func test_the_field_and_keys_share_one_frame_with_play_below() -> void:
+	# planning/2. Sign-In screen.png: prompt, name field and keyboard in one framed
+	# panel; PLAY under it, outside the frame.
+	var frame: Control = _screen.get_node(FRAME)
+	var play: Control = _screen.get_node("Layout/Column/PlayButton")
+	assert_bool(frame.is_ancestor_of(_field())).is_true()
+	assert_bool(frame.is_ancestor_of(_screen.get_node(KEYBOARD))).is_true()
+	assert_bool(frame.is_ancestor_of(play)).is_false()
+	_screen.size = Vector2(1152, 648)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(play.get_global_rect().position.y).override_failure_message(
+		"PLAY is not below the frame").is_greater_equal(frame.get_global_rect().end.y)
+	assert_float(play.get_global_rect().end.y).override_failure_message(
+		"PLAY runs off the bottom of the 648px screen").is_less_equal(648.0)
+	assert_float(_field().get_global_rect().end.y).is_less_equal(
+		(_screen.get_node(KEYBOARD) as Control).get_global_rect().position.y)
+
+
 func test_the_frame_is_two_toned_and_studded() -> void:
-	var inset: PanelContainer = _screen.get_node("Layout/Column/KeyboardFrame/KeyboardInset")
-	assert_str(String(inset.theme_type_variation)).is_equal("KeyboardInset")
-	var theme: Theme = _screen.get_node("Layout/Column/KeyboardFrame").theme
-	assert_str(String(theme.get_type_variation_base(&"KeyboardInset"))).is_equal("PanelContainer")
-	var studs := _screen.get_node("Layout/Column/KeyboardFrame/Studs")
+	var inset: PanelContainer = _screen.get_node(FRAME + "/Inset")
+	assert_str(String(inset.theme_type_variation)).is_equal("SignInInset")
+	var theme: Theme = _screen.get_node(FRAME).theme
+	assert_str(String(theme.get_type_variation_base(&"SignInInset"))).is_equal("PanelContainer")
+	var studs := _screen.get_node(FRAME + "/Studs")
 	assert_int(studs.get_child_count()).is_equal(4)
 	assert_int((studs as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 	for stud in studs.get_children():
@@ -569,6 +589,9 @@ func _keys_on_screen() -> Array[Control]:
 			keys.append(key)
 	for key in _screen.get_node(KEYBOARD + "/Controls").get_children():
 		keys.append(key)
+	# Not keys, but just as much a thing a child has to see and touch.
+	keys.append(_field())
+	keys.append(_screen.get_node("Layout/Column/PlayButton"))
 	return keys
 
 
@@ -577,7 +600,7 @@ func test_the_decorations_never_cover_a_key() -> void:
 	# on any page or shift layer, or "beside the keys" has become "on the keys".
 	_screen.size = Vector2(1152, 648)
 	var decorations: Array[Control] = [_screen.get_node("Astronaut")]
-	for stud in _screen.get_node("Layout/Column/KeyboardFrame/Studs").get_children():
+	for stud in _screen.get_node(FRAME + "/Studs").get_children():
 		decorations.append(stud)
 	var states := [
 		func() -> void: pass,
@@ -596,8 +619,8 @@ func test_the_decorations_never_cover_a_key() -> void:
 				"%s is off screen at %s" % [decoration.name, area]).is_true()
 			for key in _keys_on_screen():
 				assert_bool(area.intersects(key.get_global_rect())).override_failure_message(
-					"%s covers the key '%s' (mode %d, shift %d)"
-					% [decoration.name, (key as Button).text, _screen.mode, _screen.shift]
+					"%s covers %s '%s' (mode %d, shift %d)"
+					% [decoration.name, key.name, key.get("text"), _screen.mode, _screen.shift]
 				).is_false()
 
 

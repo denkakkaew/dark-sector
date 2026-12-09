@@ -124,10 +124,10 @@ const ENGLISH_LABEL := "EN"
 const BACK_TO_THAI_LABEL := "กขค"
 const BACK_TO_ENGLISH_LABEL := "ABC"
 
-@onready var _name_field: LineEdit = $Layout/Column/FieldBox/NameField
+@onready var _name_field: LineEdit = $Layout/Column/Frame/Inset/Box/FieldBox/NameField
 @onready var _play_button: Button = $Layout/Column/PlayButton
-@onready var _keys: VBoxContainer = $Layout/Column/KeyboardFrame/KeyboardInset/Keyboard/Keys
-@onready var _controls: HBoxContainer = $Layout/Column/KeyboardFrame/KeyboardInset/Keyboard/Controls
+@onready var _keys: VBoxContainer = $Layout/Column/Frame/Inset/Box/Keyboard/Keys
+@onready var _controls: HBoxContainer = $Layout/Column/Frame/Inset/Box/Keyboard/Controls
 @onready var _back_button: Button = $BackButton
 @onready var _astronaut: TextureRect = $Astronaut
 

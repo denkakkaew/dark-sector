@@ -9,13 +9,14 @@
 ;   ChoicePill — a toggle (the difficulty picker, the keyboard's shift and
 ;                language keys): blue until chosen, then gold; greyed when disabled.
 ;   MenuCard   — the settings panel's card.
-;   KeyCap / KeyAccent / KeyClear / KeyToggle / KeyboardFrame — the sign-in
-;                keyboard's keys and its frame, after the sign-in reference:
+;   KeyCap / KeyAccent / KeyClear / KeyToggle — the sign-in keyboard's keys,
+;                after the sign-in reference:
 ;                navy letter keys, bright blue shift/space/123, purple CLEAR,
 ;                and toggles (shift, ไทย|EN) that go gold while on.
 ;   KeyDanger  — CLEAR while it waits for its confirming second tap: red.
-;   KeyboardInset — the darker panel inside KeyboardFrame's bright rim, which
-;                together make the reference's two-tone frame.
+;   SignInFrame / SignInInset — the sign-in panel (prompt, name field and
+;                keyboard): a bright glowing rim around a darker inset, the
+;                reference's two-tone frame.
 ;   HSlider    — thick track and a big round grabber, sized for a finger.
 ;
 ; Every button has a focus ring as well as hover and pressed states — the client
@@ -554,7 +555,7 @@ shadow_color = Color(0.02, 0.04, 0.14, 0.9)
 shadow_size = 1
 shadow_offset = Vector2(0, 1)
 
-[sub_resource type="StyleBoxFlat" id="keyboard_frame"]
+[sub_resource type="StyleBoxFlat" id="sign_in_frame"]
 content_margin_left = 7.0
 content_margin_top = 6.0
 content_margin_right = 7.0
@@ -572,7 +573,7 @@ corner_radius_bottom_left = 24
 shadow_color = Color(0.2, 0.5, 1, 0.35)
 shadow_size = 14
 
-[sub_resource type="StyleBoxFlat" id="keyboard_inset"]
+[sub_resource type="StyleBoxFlat" id="sign_in_inset"]
 content_margin_left = 9.0
 content_margin_top = 8.0
 content_margin_right = 9.0
@@ -679,8 +680,8 @@ KeyToggle/styles/hover = SubResource("key_accent_hover")
 KeyToggle/styles/pressed = SubResource("key_gold")
 KeyToggle/styles/hover_pressed = SubResource("key_gold_hover")
 KeyToggle/styles/disabled = SubResource("key_disabled")
-KeyboardFrame/base_type = &"PanelContainer"
-KeyboardFrame/styles/panel = SubResource("keyboard_frame")
+SignInFrame/base_type = &"PanelContainer"
+SignInFrame/styles/panel = SubResource("sign_in_frame")
 KeyDanger/base_type = &"Button"
 KeyDanger/colors/font_color = Color(1, 1, 1, 1)
 KeyDanger/colors/font_hover_color = Color(1, 1, 1, 1)
@@ -692,5 +693,5 @@ KeyDanger/styles/hover = SubResource("key_danger_hover")
 KeyDanger/styles/pressed = SubResource("key_danger_pressed")
 KeyDanger/styles/hover_pressed = SubResource("key_danger_pressed")
 KeyDanger/styles/disabled = SubResource("key_clear_disabled")
-KeyboardInset/base_type = &"PanelContainer"
-KeyboardInset/styles/panel = SubResource("keyboard_inset")
+SignInInset/base_type = &"PanelContainer"
+SignInInset/styles/panel = SubResource("sign_in_inset")
