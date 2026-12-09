@@ -123,3 +123,17 @@ func test_the_viewport_renders_in_screen_pixels() -> void:
 	var scale := _astronaut().get_viewport().get_final_transform().get_scale()
 	var expected := Vector2i((_astronaut().size * scale).ceil()).max(Vector2i.ONE)
 	assert_vector(Vector2(viewport.size)).is_equal(Vector2(expected))
+
+
+func test_the_astronaut_floats_rather_than_stands() -> void:
+	# Leaning, and never at the same angle and height from one moment to the next.
+	var pivot: Node3D = _astronaut().pivot
+	await get_tree().process_frame
+	assert_float(absf(pivot.rotation_degrees.z)).override_failure_message(
+		"he stands upright instead of floating at a lean").is_greater(3.0)
+	var before := pivot.transform
+	for i in 20:
+		await get_tree().process_frame
+	_astronaut()._float(1.5)
+	assert_bool(pivot.transform.is_equal_approx(before)).override_failure_message(
+		"he does not drift").is_false()

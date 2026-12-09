@@ -2,9 +2,10 @@
 
 [ext_resource type="Script" path="res://scripts/TitleAstronaut.gd" id="1"]
 
-; The title's waving astronaut. TitleAstronaut.gd loads the model into Stage and
-; shows the viewport in Picture. The camera is orthographic, framing the 1.9-unit
-; model (origin between its feet) with room for the wave's reach on the right.
+; The title's floating, waving astronaut. TitleAstronaut.gd hangs the model in
+; Stage and shows the viewport in Picture. The camera is orthographic, framing
+; the 1.9-unit model (origin between its feet) with room for the wave's reach,
+; his lean and his drift.
 [node name="TitleAstronaut" type="Control"]
 mouse_filter = 2
 script = ExtResource("1")
@@ -30,4 +31,4 @@ transform = Transform3D(0.9659258, 0, -0.25881904, 0, 1, 0, 0.25881904, 0, 0.965
 [node name="Camera" type="Camera3D" parent="Viewport"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.98, 6)
 projection = 1
-size = 2.15
+size = 2.4
