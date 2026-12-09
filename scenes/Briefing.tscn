@@ -83,20 +83,22 @@ mouse_filter = 2
 texture = SubResource("GradientTexture2D_scrim")
 expand_mode = 1
 
-; Alien traffic drifting over the photograph, faint, high and two at a time.
-[node name="SpaceBackdrop" parent="." instance=ExtResource("3")]
-image_opacity = 0.0
-ship_opacity = 0.26
-ship_count = 2
-ship_width_range = Vector2(70, 100)
-lane_range = Vector2(0.18, 0.3)
-
 ; Tinted to the scene's accent at runtime; faint, so the photo keeps its colour.
 [node name="AccentWash" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(0.24, 0.55, 0.9, 0.1)
+
+; Alien traffic over the photograph, as on the title: full strength, larger
+; and outlined, above the accent tint. The lanes keep them in the open band
+; between the header and the bottom row; they pass behind the side panels.
+[node name="SpaceBackdrop" parent="." instance=ExtResource("3")]
+image_opacity = 0.0
+ship_opacity = 1.0
+ship_width_range = Vector2(110, 170)
+lane_range = Vector2(0.2, 0.45)
+ship_outline = 5.0
 
 ; Top left: which mission, of how many, and where.
 [node name="Badge" type="PanelContainer" parent="."]

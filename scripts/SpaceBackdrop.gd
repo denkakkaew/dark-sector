@@ -33,8 +33,8 @@ const ALIEN := preload("res://assets/backdrop/alien_ship_side.png")
 @export var bob_amplitude: float = 9.0
 @export var bob_rate: float = 0.5
 ## A dark outline around each ship, in texels of the sprite. Off (0) behind the
-## briefing and the quiz, where the ships are faint scenery; the title turns it
-## on, so its full-strength ships keep their shape over a bright still.
+## quiz, where the ships are faint scenery; the title and the briefing turn it
+## on, so their full-strength ships keep their shape over a bright still.
 @export_range(0.0, 16.0) var ship_outline: float = 0.0
 
 const OUTLINE := preload("res://assets/shaders/sprite_outline.gdshader")
