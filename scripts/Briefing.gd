@@ -106,7 +106,7 @@ func _ready() -> void:
 	else:
 		_callsign.text = "ผู้พิทักษ์ %s" % GameState.player_name
 
-	_accent_wash.color = Color(accent, 0.1)
+	_accent_wash.color = Color(accent, 0.05)
 	# Duplicated so the recolour cannot leak into anything else.
 	var disc: StyleBoxFlat = _number.get_theme_stylebox("normal").duplicate()
 	disc.bg_color = accent

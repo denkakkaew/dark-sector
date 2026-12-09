@@ -7,12 +7,11 @@
 [ext_resource type="PackedScene" path="res://scenes/TitleAstronaut.tscn" id="5"]
 [ext_resource type="Script" path="res://scripts/CountdownRing.gd" id="6"]
 
-; Light over the whole picture, heavier toward the bottom row, where the guide,
-; the countdown and the objectives sit. The panels carry their own dark fill,
-; so this only has to keep the photograph from fighting them.
+; Clear over most of the picture, as on the title; a little shade only along
+; the bottom, under the guide's speech bubble and LET'S GO's hint.
 [sub_resource type="Gradient" id="Gradient_scrim"]
-offsets = PackedFloat32Array(0, 0.5, 1)
-colors = PackedColorArray(0.02, 0.025, 0.05, 0.25, 0.02, 0.025, 0.05, 0.3, 0.02, 0.025, 0.05, 0.7)
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(0.02, 0.025, 0.05, 0, 0.02, 0.025, 0.05, 0.05, 0.02, 0.025, 0.05, 0.4)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_scrim"]
 gradient = SubResource("Gradient_scrim")
@@ -66,13 +65,16 @@ mouse_filter = 2
 color = Color(0.035, 0.04, 0.07, 1)
 
 ; The destination itself: a photograph of the battle this briefing sends the
-; player into. The hero picture, seen between the panels.
+; player into. The hero picture, seen between the panels. Graded and nearly
+; full strength, as bright as the title's attract cycle: the panels carry their
+; own dark fill, so the picture no longer has to be dimmed for them.
 [node name="Photo" type="Control" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("2")
-image_alpha = 0.75
+image_alpha = 0.92
+graded = true
 
 [node name="Scrim" type="TextureRect" parent="."]
 anchor_right = 1.0
@@ -89,7 +91,7 @@ ship_count = 2
 ship_width_range = Vector2(70, 100)
 lane_range = Vector2(0.18, 0.3)
 
-; Tinted to the scene's accent at runtime.
+; Tinted to the scene's accent at runtime; faint, so the photo keeps its colour.
 [node name="AccentWash" type="ColorRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -323,10 +325,10 @@ theme_override_font_sizes/font_size = 30
 text = "ลุยเลย!"
 
 [node name="GoHint" type="Label" parent="Go"]
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.85, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.04, 0.12, 1)
-theme_override_constants/outline_size = 4
+theme_override_constants/outline_size = 7
 text = "แตะเพื่อเริ่ม"
 horizontal_alignment = 1
 autowrap_mode = 3
