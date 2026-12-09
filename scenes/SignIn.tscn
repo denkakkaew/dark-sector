@@ -95,25 +95,31 @@ theme_override_styles/pressed = SubResource("StyleBox_play")
 theme_override_styles/focus = SubResource("StyleBox_play")
 text = "✔  เล่นเลย"
 
-; Rows of keys are generated into this by SignIn.gd — see the note there about
-; why the kiosk needs its own keyboard rather than the engine's. The menu theme is
-; for the control row's pills (ChoicePill for shift and the language, MenuPill
-; for the rest); the letter keys keep the default look until the keyboard is
-; restyled (tracker ticket 9).
-[node name="Keyboard" type="VBoxContainer" parent="Layout/Column"]
+; The keyboard's frame, after the sign-in reference: a dark navy panel with a
+; thick, glowing blue border (KeyboardFrame in the menu theme). The theme is set
+; here so every key inside can pick its look by theme_type_variation.
+[node name="KeyboardFrame" type="PanelContainer" parent="Layout/Column"]
+size_flags_horizontal = 4
 theme = ExtResource("3")
+theme_type_variation = &"KeyboardFrame"
+
+; Rows of keys are generated into this by SignIn.gd — see the note there about
+; why the kiosk needs its own keyboard rather than the engine's. As wide as the
+; widest row (13 keys), so the frame keeps one size on every page.
+[node name="Keyboard" type="VBoxContainer" parent="Layout/Column/KeyboardFrame"]
+custom_minimum_size = Vector2(930, 0)
 theme_override_constants/separation = 6
 
 ; Four rows' height whatever the page shows (English has three, the number pad
 ; four short ones), so the field and PLAY above never jump when switching.
-; Bottom-aligned: a shorter page sits on the control row, not up under PLAY.
-[node name="Keys" type="VBoxContainer" parent="Layout/Column/Keyboard"]
+; Centred, so a shorter page sits in the middle of the frame, not against an edge.
+[node name="Keys" type="VBoxContainer" parent="Layout/Column/KeyboardFrame/Keyboard"]
 custom_minimum_size = Vector2(0, 234)
 theme_override_constants/separation = 6
-alignment = 2
+alignment = 1
 
 ; Shift, 123, ไทย|EN, space, ◄ ►, clear, backspace — the same on every page.
-[node name="Controls" type="HBoxContainer" parent="Layout/Column/Keyboard"]
+[node name="Controls" type="HBoxContainer" parent="Layout/Column/KeyboardFrame/Keyboard"]
 theme_override_constants/separation = 6
 alignment = 1
 

@@ -47,12 +47,12 @@ func _field() -> LineEdit:
 
 
 func _control(node_name: String) -> Button:
-	return _screen.get_node("Layout/Column/Keyboard/Controls/" + node_name)
+	return _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Controls/" + node_name)
 
 
 ## Presses the on-screen key showing `label`, through its real signal.
 func _tap(label: String) -> void:
-	for row in _screen.get_node("Layout/Column/Keyboard/Keys").get_children():
+	for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
 		for key in row.get_children():
 			if (key as Button).text == label:
 				(key as Button).pressed.emit()
@@ -62,7 +62,7 @@ func _tap(label: String) -> void:
 
 func _key_labels() -> String:
 	var labels := ""
-	for row in _screen.get_node("Layout/Column/Keyboard/Keys").get_children():
+	for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
 		for key in row.get_children():
 			labels += (key as Button).text
 	return labels
@@ -335,20 +335,20 @@ func test_play_follows_whether_there_is_a_name() -> void:
 func test_keys_are_touch_sized_and_every_page_fits_the_column() -> void:
 	for mode in [SignInScript.Mode.THAI, SignInScript.Mode.ENGLISH, SignInScript.Mode.NUMBERS]:
 		_screen.set_mode(mode)
-		for row in _screen.get_node("Layout/Column/Keyboard/Keys").get_children():
+		for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
 			assert_float((row as Control).get_combined_minimum_size().x).override_failure_message(
 				"a row on page %d is wider than the %dpx column" % [mode, COLUMN_WIDTH]
 			).is_less_equal(COLUMN_WIDTH)
 			for key in row.get_children():
 				assert_float((key as Control).get_combined_minimum_size().y).is_greater_equal(MIN_TOUCH_HEIGHT)
-		var controls: Control = _screen.get_node("Layout/Column/Keyboard/Controls")
+		var controls: Control = _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Controls")
 		assert_float(controls.get_combined_minimum_size().x).is_less_equal(COLUMN_WIDTH)
 
 
 func test_the_keyboard_is_the_same_height_on_every_page_and_shift() -> void:
 	# Different heights would move the name field and PLAY every time a child
 	# touched shift or the language switch.
-	var keyboard: Control = _screen.get_node("Layout/Column/Keyboard")
+	var keyboard: Control = _screen.get_node("Layout/Column/KeyboardFrame/Keyboard")
 	await get_tree().process_frame
 	var expected := keyboard.get_combined_minimum_size().y
 	var states := [
@@ -365,3 +365,35 @@ func test_the_keyboard_is_the_same_height_on_every_page_and_shift() -> void:
 			"the keyboard is %.0fpx tall in mode %d shift %d, %.0fpx on the Thai page"
 			% [keyboard.get_combined_minimum_size().y, _screen.mode, _screen.shift, expected]
 		).is_equal_approx(expected, 0.5)
+
+
+func test_the_keyboard_wears_the_sign_in_reference_look() -> void:
+	# planning/2. Sign-In screen.png: navy keys, bright blue shift/space/123, a
+	# purple CLEAR, all inside a framed panel. Each look is a menu-theme variation,
+	# so a key left on Godot's default grey would mean a variation name typo.
+	var frame: PanelContainer = _screen.get_node("Layout/Column/KeyboardFrame")
+	assert_str(String(frame.theme_type_variation)).is_equal("KeyboardFrame")
+	assert_object(frame.get_theme_stylebox("panel", "KeyboardFrame")).is_not_null()
+	for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
+		for key in row.get_children():
+			assert_str(String((key as Button).theme_type_variation)).is_equal("KeyCap")
+	var looks := {"ShiftKey": "KeyToggle", "ThaiKey": "KeyToggle", "EnglishKey": "KeyToggle",
+		"NumbersKey": "KeyAccent", "SpaceKey": "KeyAccent", "ClearKey": "KeyClear",
+		"BackspaceKey": "KeyCap", "LeftKey": "KeyCap", "RightKey": "KeyCap"}
+	for key_name in looks:
+		assert_str(String(_control(key_name).theme_type_variation)).override_failure_message(
+			"%s wears %s, not %s" % [key_name, _control(key_name).theme_type_variation, looks[key_name]]
+		).is_equal(looks[key_name])
+		assert_bool(frame.theme.has_stylebox("normal", looks[key_name])).override_failure_message(
+			"the menu theme has no %s look" % looks[key_name]
+		).is_true()
+
+
+func test_the_frame_keeps_one_size_on_every_page() -> void:
+	var frame: Control = _screen.get_node("Layout/Column/KeyboardFrame")
+	await get_tree().process_frame
+	var expected := frame.get_combined_minimum_size()
+	for mode in [SignInScript.Mode.ENGLISH, SignInScript.Mode.NUMBERS, SignInScript.Mode.THAI]:
+		_screen.set_mode(mode)
+		await get_tree().process_frame
+		assert_vector(frame.get_combined_minimum_size()).is_equal_approx(expected, Vector2(0.5, 0.5))

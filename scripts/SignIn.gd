@@ -81,10 +81,10 @@ const NUMBER_KEY_SCALE: float = 1.8
 
 ## 13 keys and the gaps between them fit the 972px between the layout margins.
 const KEY_SIZE := Vector2(66, 54)
-## The control row is a little taller: its keys are the menu's pills, and a gold
-## one (shift on, the active language) carries thicker padding than a blue one.
-## Tall enough for both, so lighting a key never nudges the screen above it.
-const CONTROL_HEIGHT: float = 70.0
+## The control row is a little taller than a letter row, as in the reference.
+## Every key style pads the same, but ⇪ comes from a fallback font with a taller
+## line; this clears it, so locking shift never nudges the screen above it.
+const CONTROL_HEIGHT: float = 58.0
 const KEY_GAP: int = 6
 ## Two taps on shift closer together than this lock it.
 const DOUBLE_TAP_SECONDS: float = 0.4
@@ -105,8 +105,8 @@ const BACK_TO_ENGLISH_LABEL := "ABC"
 
 @onready var _name_field: LineEdit = $Layout/Column/FieldBox/NameField
 @onready var _play_button: Button = $Layout/Column/PlayButton
-@onready var _keys: VBoxContainer = $Layout/Column/Keyboard/Keys
-@onready var _controls: HBoxContainer = $Layout/Column/Keyboard/Controls
+@onready var _keys: VBoxContainer = $Layout/Column/KeyboardFrame/Keyboard/Keys
+@onready var _controls: HBoxContainer = $Layout/Column/KeyboardFrame/Keyboard/Controls
 @onready var _back_button: Button = $BackButton
 
 var mode: Mode = Mode.THAI
@@ -239,30 +239,32 @@ func _layout() -> Dictionary:
 
 
 func _build_controls() -> void:
-	_shift_key = _make_control("ShiftKey", SHIFT_LABEL, 1.3, press_shift, true)
+	_shift_key = _make_control("ShiftKey", SHIFT_LABEL, 1.3, press_shift, &"KeyToggle")
 	# The arrow glyphs are drawn small for their size; this is the key a child
 	# has to notice is lit.
 	_shift_key.add_theme_font_size_override("font_size", 28)
-	_numbers_key = _make_control("NumbersKey", NUMBERS_LABEL, 1.3, _on_numbers_pressed)
-	_thai_key = _make_control("ThaiKey", THAI_LABEL, 1.1, set_mode.bind(Mode.THAI), true)
-	_english_key = _make_control("EnglishKey", ENGLISH_LABEL, 1.1, set_mode.bind(Mode.ENGLISH), true)
-	_make_control("SpaceKey", SPACE_LABEL, 2.6, type_space)
-	_make_control("LeftKey", LEFT, 1.0, move_caret.bind(-1))
-	_make_control("RightKey", RIGHT, 1.0, move_caret.bind(1))
-	_make_control("ClearKey", CLEAR_LABEL, 1.3, clear)
-	_make_control("BackspaceKey", BACKSPACE, 1.3, backspace)
+	_numbers_key = _make_control("NumbersKey", NUMBERS_LABEL, 1.3, _on_numbers_pressed, &"KeyAccent")
+	_thai_key = _make_control("ThaiKey", THAI_LABEL, 1.1, set_mode.bind(Mode.THAI), &"KeyToggle")
+	_english_key = _make_control("EnglishKey", ENGLISH_LABEL, 1.1, set_mode.bind(Mode.ENGLISH), &"KeyToggle")
+	_make_control("SpaceKey", SPACE_LABEL, 2.6, type_space, &"KeyAccent")
+	_make_control("LeftKey", LEFT, 1.0, move_caret.bind(-1), &"KeyCap")
+	_make_control("RightKey", RIGHT, 1.0, move_caret.bind(1), &"KeyCap")
+	_make_control("ClearKey", CLEAR_LABEL, 1.3, clear, &"KeyClear")
+	_make_control("BackspaceKey", BACKSPACE, 1.3, backspace, &"KeyCap")
 
 
+## `style` is one of the menu theme's key looks, after the sign-in reference:
+## KeyAccent (bright blue: space, 123), KeyClear (purple), KeyCap (navy, like the
+## letters) or KeyToggle — bright blue, gold while on, so shift and the active
+## language are obvious at a glance.
 func _make_control(node_name: String, label: String, width_scale: float,
-		action: Callable, toggle: bool = false) -> Button:
+		action: Callable, style: StringName) -> Button:
 	var key := _new_key(label, width_scale)
 	key.name = node_name
 	key.custom_minimum_size.y = CONTROL_HEIGHT
 	key.add_theme_font_size_override("font_size", 22)
-	# Toggles are the shared ChoicePill — blue, gold while on — so shift and the
-	# active language are obvious at a glance. The rest are the menu's blue pill.
-	key.theme_type_variation = &"ChoicePill" if toggle else &"MenuPill"
-	key.toggle_mode = toggle
+	key.theme_type_variation = style
+	key.toggle_mode = style == &"KeyToggle"
 	key.pressed.connect(func() -> void:
 		Audio.play("ui_key", -6.0, 0.05)
 		action.call()
@@ -275,6 +277,8 @@ func _make_control(node_name: String, label: String, width_scale: float,
 func _new_key(label: String, width_scale: float) -> Button:
 	var key := Button.new()
 	key.text = label
+	# The navy key from the sign-in reference; control keys pick another look.
+	key.theme_type_variation = &"KeyCap"
 	key.custom_minimum_size = Vector2(
 		KEY_SIZE.x * width_scale + KEY_GAP * (width_scale - 1.0), KEY_SIZE.y)
 	# Never take focus: the field has to keep the caret so a hardware keyboard

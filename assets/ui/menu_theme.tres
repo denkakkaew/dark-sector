@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=17 format=3]
+[gd_resource type="Theme" load_steps=30 format=3]
 
 ; The menu's look, shared by the title, its settings panel and the space-facts
 ; screen, after the splash reference (planning/1. Title Splash screen.png):
@@ -9,6 +9,10 @@
 ;   ChoicePill — a toggle (the difficulty picker, the keyboard's shift and
 ;                language keys): blue until chosen, then gold; greyed when disabled.
 ;   MenuCard   — the settings panel's card.
+;   KeyCap / KeyAccent / KeyClear / KeyToggle / KeyboardFrame — the sign-in
+;                keyboard's keys and its frame, after the sign-in reference:
+;                navy letter keys, bright blue shift/space/123, purple CLEAR,
+;                and toggles (shift, ไทย|EN) that go gold while on.
 ;   HSlider    — thick track and a big round grabber, sized for a finger.
 ;
 ; Every button has a focus ring as well as hover and pressed states — the client
@@ -236,6 +240,259 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
+; --- The sign-in keyboard, after planning/2. Sign-In screen.png ---------------
+; Rounded-square keys standing on a dark lip (the offset shadow) that flattens
+; when pressed, the label dropping with it. Every key style has the same total
+; vertical padding, so lighting a key never changes the row's height.
+
+[sub_resource type="StyleBoxFlat" id="key"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14, 0.24, 0.55, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.32, 0.5, 0.95, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_hover"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.18, 0.3, 0.66, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.7, 1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_pressed"]
+content_margin_left = 8.0
+content_margin_top = 9.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.1, 0.17, 0.42, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.48, 0.9, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 1)
+
+[sub_resource type="StyleBoxFlat" id="key_disabled"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.12, 0.16, 0.3, 0.7)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.22, 0.3, 0.52, 0.7)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_accent"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.2, 0.43, 0.9, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.76, 1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_accent_hover"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.26, 0.5, 0.98, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 0.86, 1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_accent_pressed"]
+content_margin_left = 8.0
+content_margin_top = 9.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.15, 0.33, 0.75, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.66, 1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 1)
+
+[sub_resource type="StyleBoxFlat" id="key_clear"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.45, 0.27, 0.86, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 0.52, 1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_clear_hover"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(0.52, 0.33, 0.93, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.8, 0.64, 1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_clear_pressed"]
+content_margin_left = 8.0
+content_margin_top = 9.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.36, 0.2, 0.72, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.62, 0.44, 0.95, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 1)
+
+[sub_resource type="StyleBoxFlat" id="key_gold"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(1, 0.8, 0.12, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.52, 0.05, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="key_gold_hover"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 9.0
+bg_color = Color(1, 0.86, 0.3, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.98, 0.6, 0.1, 1.0)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.02, 0.04, 0.14, 0.9)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+; The keyboard's frame: a dark navy panel with a thick bright border and a soft
+; blue glow around it.
+[sub_resource type="StyleBoxFlat" id="keyboard_frame"]
+content_margin_left = 16.0
+content_margin_top = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 14.0
+bg_color = Color(0.07, 0.12, 0.33, 0.94)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(0.3, 0.6, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0.2, 0.5, 1, 0.35)
+shadow_size = 14
+
 [resource]
 GoldPill/base_type = &"Button"
 GoldPill/colors/font_color = Color(0.29, 0.13, 0.02, 1)
@@ -283,3 +540,49 @@ HSlider/icons/grabber_highlight = SubResource("grabber_hover")
 HSlider/styles/slider = SubResource("slider_track")
 HSlider/styles/grabber_area = SubResource("slider_fill")
 HSlider/styles/grabber_area_highlight = SubResource("slider_fill_hover")
+KeyCap/base_type = &"Button"
+KeyCap/colors/font_color = Color(1, 1, 1, 1)
+KeyCap/colors/font_hover_color = Color(1, 1, 1, 1)
+KeyCap/colors/font_pressed_color = Color(0.86, 0.92, 1, 1)
+KeyCap/colors/font_hover_pressed_color = Color(0.86, 0.92, 1, 1)
+KeyCap/colors/font_disabled_color = Color(0.55, 0.6, 0.72, 1)
+KeyCap/styles/normal = SubResource("key")
+KeyCap/styles/hover = SubResource("key_hover")
+KeyCap/styles/pressed = SubResource("key_pressed")
+KeyCap/styles/hover_pressed = SubResource("key_pressed")
+KeyCap/styles/disabled = SubResource("key_disabled")
+KeyAccent/base_type = &"Button"
+KeyAccent/colors/font_color = Color(1, 1, 1, 1)
+KeyAccent/colors/font_hover_color = Color(1, 1, 1, 1)
+KeyAccent/colors/font_pressed_color = Color(0.86, 0.92, 1, 1)
+KeyAccent/colors/font_hover_pressed_color = Color(0.86, 0.92, 1, 1)
+KeyAccent/colors/font_disabled_color = Color(0.55, 0.6, 0.72, 1)
+KeyAccent/styles/normal = SubResource("key_accent")
+KeyAccent/styles/hover = SubResource("key_accent_hover")
+KeyAccent/styles/pressed = SubResource("key_accent_pressed")
+KeyAccent/styles/hover_pressed = SubResource("key_accent_pressed")
+KeyAccent/styles/disabled = SubResource("key_disabled")
+KeyClear/base_type = &"Button"
+KeyClear/colors/font_color = Color(1, 1, 1, 1)
+KeyClear/colors/font_hover_color = Color(1, 1, 1, 1)
+KeyClear/colors/font_pressed_color = Color(0.86, 0.92, 1, 1)
+KeyClear/colors/font_hover_pressed_color = Color(0.86, 0.92, 1, 1)
+KeyClear/colors/font_disabled_color = Color(0.55, 0.6, 0.72, 1)
+KeyClear/styles/normal = SubResource("key_clear")
+KeyClear/styles/hover = SubResource("key_clear_hover")
+KeyClear/styles/pressed = SubResource("key_clear_pressed")
+KeyClear/styles/hover_pressed = SubResource("key_clear_pressed")
+KeyClear/styles/disabled = SubResource("key_disabled")
+KeyToggle/base_type = &"Button"
+KeyToggle/colors/font_color = Color(1, 1, 1, 1)
+KeyToggle/colors/font_hover_color = Color(1, 1, 1, 1)
+KeyToggle/colors/font_pressed_color = Color(0.29, 0.13, 0.02, 1)
+KeyToggle/colors/font_hover_pressed_color = Color(0.29, 0.13, 0.02, 1)
+KeyToggle/colors/font_disabled_color = Color(0.55, 0.6, 0.72, 1)
+KeyToggle/styles/normal = SubResource("key_accent")
+KeyToggle/styles/hover = SubResource("key_accent_hover")
+KeyToggle/styles/pressed = SubResource("key_gold")
+KeyToggle/styles/hover_pressed = SubResource("key_gold_hover")
+KeyToggle/styles/disabled = SubResource("key_disabled")
+KeyboardFrame/base_type = &"PanelContainer"
+KeyboardFrame/styles/panel = SubResource("keyboard_frame")
