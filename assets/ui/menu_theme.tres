@@ -6,7 +6,8 @@
 ;   GoldPill   — START, and a chosen option. Yellow with a deep-orange edge,
 ;                thickest at the bottom so it reads as a raised key.
 ;   MenuPill   — every other menu button: navy with a bright blue edge.
-;   ChoicePill — a toggle (the difficulty picker): blue until chosen, then gold.
+;   ChoicePill — a toggle (the difficulty picker, the keyboard's shift and
+;                language keys): blue until chosen, then gold; greyed when disabled.
 ;   MenuCard   — the settings panel's card.
 ;   HSlider    — thick track and a big round grabber, sized for a finger.
 ;
@@ -273,6 +274,8 @@ ChoicePill/styles/hover = SubResource("blue_hover")
 ChoicePill/styles/pressed = SubResource("gold")
 ChoicePill/styles/hover_pressed = SubResource("gold_hover")
 ChoicePill/styles/focus = SubResource("focus")
+ChoicePill/colors/font_disabled_color = Color(0.5, 0.55, 0.65, 1)
+ChoicePill/styles/disabled = SubResource("blue_disabled")
 MenuCard/base_type = &"PanelContainer"
 MenuCard/styles/panel = SubResource("card")
 HSlider/icons/grabber = SubResource("grabber")

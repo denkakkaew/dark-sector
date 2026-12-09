@@ -7,7 +7,7 @@ extends Node
 ## photographs the title with its settings pop-up showing, `.:show_destination:3`
 ## the space-facts screen on its third tab. `.` is the root. A trailing `*N` calls
 ## it N times — `Attract:_advance*2` with ~160 frames is the title on its third
-## destination, once the cross-fade has settled.
+## destination, once the cross-fade has settled. `|` chains several calls.
 ##
 ## The battle has its own rig (tools/Shoot.tscn); this one is for the screens
 ## CLAUDE.md asks to be screenshotted after their text changes, because Thai's
@@ -45,15 +45,17 @@ func _ready() -> void:
 	if args.size() > 4:
 		await get_tree().process_frame
 		# A trailing "*N" repeats the call: `Attract:_advance*2` is the title
-		# showing its third destination.
-		var spec := args[4].split("*")
-		var repeat := int(spec[1]) if spec.size() > 1 else 1
-		var call := spec[0].split(":")
-		for n in repeat:
-			if call.size() > 2:
-				screen.get_node(call[0]).call(call[1], int(call[2]))
-			else:
-				screen.get_node(call[0]).call(call[1])
+		# showing its third destination. "|" chains calls, in order:
+		# `.:set_mode:1|.:press_shift` is the English keyboard with shift on.
+		for one in args[4].split("|"):
+			var spec := one.split("*")
+			var repeat := int(spec[1]) if spec.size() > 1 else 1
+			var call := spec[0].split(":")
+			for n in repeat:
+				if call.size() > 2:
+					screen.get_node(call[0]).call(call[1], int(call[2]))
+				else:
+					screen.get_node(call[0]).call(call[1])
 
 	for i in frames:
 		await get_tree().process_frame
