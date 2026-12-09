@@ -1,47 +1,80 @@
 extends Control
 ## Storyboard screen 3: the mission briefing that opens every scene.
 ##
-## Where the player is going, and who is going. Title, story and the destination
-## photograph all come from `CampaignData` — nothing is written here.
+## One screen holds everything the player needs before the quiz (tracker
+## tickets 9-12): the scene badge, the story, the DID YOU KNOW card, the three
+## objectives, the astronaut guide, a tip, and the countdown into the quiz. Every
+## word comes from `CampaignData`; nothing is written here.
 ##
-## The scene's fact used to sit on this screen too. It has its own screen now
-## (`FactCard.tscn`, screen 3b) so that the place and the lesson each get a
-## moment, and this one can be staged: the mission arrives a line at a time
-## rather than as a page of text a child has to find their way into.
+## The fact on the card is the one the quiz asks about. It is drawn once by
+## `SceneRouter.show_briefing()` and only *read* here, through
+## `GameState.quiz_entry()`. Rolling it in `_ready()` would show one fact and ask
+## about another.
 ##
-## Nothing here is on a timer. The reveal is a flourish, not a clock — it can be
-## skipped with a tap, and the player still leaves when they press the button and
-## not before.
+## Nothing is on a clock until the child asks for it. The reveal is a flourish
+## that a tap skips, and the countdown starts only when LET'S GO is tapped: kids
+## read at very different speeds. A second tap on LET'S GO goes at once. An
+## abandoned screen is `IdleWatch`'s job, not this one's.
 
-## The reveal schedule, in seconds from the screen opening. Kept together so the
-## pacing is one block to tune at the kiosk rather than seven numbers to hunt.
-const MISSION_AT: float = 0.00
-const TITLE_AT: float = 0.25
-const RULE_AT: float = 0.60
-const CALLSIGN_AT: float = 0.85
-const STORY_AT: float = 1.05
-const BUTTON_AT: float = 1.55
-const REVEAL_ENDS: float = 1.90
-## Width the accent rule draws open to — the authored value, restored on skip.
-const RULE_WIDTH: float = 260.0
+## Seconds from LET'S GO to the quiz. The one place to change it.
+const COUNTDOWN_SECONDS := 5
+## How long the armed ✕ waits for its second tap.
+const CLOSE_CONFIRM_SECONDS := 3.0
+
+## The reveal schedule, in seconds from the screen opening, one block to tune.
+const HEADER_AT := 0.00
+const STORY_AT := 0.20
+const FACT_AT := 0.45
+const GOALS_AT := 0.70
+const GUIDE_AT := 0.90
+const START_AT := 1.10
+const TIP_AT := 1.25
+const REVEAL_ENDS := 1.60
+
+## Where LET'S GO leads, and where the ✕ leads. Empty means the real screens
+## (the quiz; the title after a reset). Tests set them to stay on this screen.
+var launch_target := Callable()
+var exit_target := Callable()
 
 @onready var _accent_wash: ColorRect = $AccentWash
 @onready var _photo: DestinationBackdrop = $Photo
-@onready var _mission: Label = $Layout/Column/Mission
-@onready var _title: Label = $Layout/Column/Title
-@onready var _rule: ColorRect = $Layout/Column/Rule
-@onready var _callsign: Label = $Layout/Column/Callsign
-@onready var _story: Label = $Layout/Column/Story
-@onready var _continue_button: Button = $Layout/Column/ContinueButton
+@onready var _badge: PanelContainer = $Badge
+@onready var _number: Label = $Badge/Row/Number
+@onready var _mission: Label = $Badge/Row/Words/Mission
+@onready var _scene_title: Label = $Badge/Row/Words/SceneTitle
+@onready var _header: Control = $Header
+@onready var _close_button: Button = $CloseButton
+@onready var _close_hint: Label = $CloseHint
+@onready var _story_panel: PanelContainer = $Story
+@onready var _story: Label = $Story/Box/Text
+@onready var _callsign: Label = $Story/Box/Callsign
+@onready var _fact_panel: PanelContainer = $Fact
+@onready var _fact: Label = $Fact/Box/Text
+@onready var _illustration: TextureRect = $Fact/Box/Illustration
+@onready var _guide: Control = $Guide
+@onready var _speech: PanelContainer = $Speech
+@onready var _countdown_panel: PanelContainer = $Countdown
+@onready var _ring: CountdownRing = $Countdown/Box/Ring
+@onready var _count_number: Label = $Countdown/Box/Ring/Number
+@onready var _go: Control = $Go
+@onready var _go_button: Button = $Go/GoButton
+@onready var _go_hint: Label = $Go/GoHint
+@onready var _goals_panel: PanelContainer = $Goals
+@onready var _goal_list: VBoxContainer = $Goals/Box/List
+@onready var _tip_panel: PanelContainer = $Tip
+@onready var _tip: Label = $Tip/Row/Text
 
-## Guards the handoff: the router's scene change is deferred, so the button can
-## be pressed again in the frames before this screen actually goes away.
-var _advancing: bool = false
-## False until the staged reveal has finished or been skipped. While it is false
-## the button is inert, and the tap that would have pressed it finishes the
-## reveal instead.
-var _revealed: bool = false
+## False until the reveal has finished or been skipped. Until then LET'S GO and
+## the ✕ are inert, and a tap finishes the reveal instead.
+var _revealed := false
 var _reveal_tween: Tween
+## Seconds left on the countdown, or a negative number while it is not running.
+var _remaining := -1.0
+## Seconds the armed ✕ still waits, or zero while it is not armed.
+var _close_wait := 0.0
+## The router's scene change is deferred, so the screen can be asked to leave
+## again in the frames before it goes. It leaves once.
+var _leaving := false
 
 
 func _ready() -> void:
@@ -49,27 +82,63 @@ func _ready() -> void:
 	var entry := CampaignData.scene(index)
 	var accent := CampaignData.accent(index)
 
+	_number.text = str(index)
 	_mission.text = "ภารกิจที่ %d จาก %d" % [index, CampaignData.count()]
-	_title.text = entry["title"]
+	_scene_title.text = entry["title"]
 	_story.text = entry["story"]
+	# Read, never drawn: see the header.
+	_fact.text = GameState.quiz_entry()["fact"]
+	_tip.text = entry["tip"]
+	for objective in entry["objectives"]:
+		var row := Label.new()
+		row.text = "★  " + objective
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_theme_font_size_override("font_size", 17)
+		row.add_theme_color_override("font_color", Color(0.95, 0.92, 1))
+		_goal_list.add_child(row)
+	if ResourceLoader.exists(entry["illustration"]):
+		_illustration.texture = load(entry["illustration"])
+	else:
+		_illustration.hide()
 
-	# Until Phase 8's sign-in exists there is no name to show, and a placeholder
-	# one ("DEFENDER: defender") reads worse than no line at all.
 	if GameState.player_name.is_empty():
 		_callsign.hide()
 	else:
 		_callsign.text = "ผู้พิทักษ์ %s" % GameState.player_name
 
-	_accent_wash.color = Color(accent, 0.16)
-	_rule.color = accent
+	_accent_wash.color = Color(accent, 0.1)
+	# Duplicated so the recolour cannot leak into anything else.
+	var disc: StyleBoxFlat = _number.get_theme_stylebox("normal").duplicate()
+	disc.bg_color = accent
+	_number.add_theme_stylebox_override("normal", disc)
 
-	_continue_button.pressed.connect(_advance)
-
-	# The hint belongs to the dev jump below and goes wherever it goes.
+	_ring.fraction = 1.0
+	_count_number.text = str(COUNTDOWN_SECONDS)
+	_go_button.pressed.connect(press_go)
+	_close_button.pressed.connect(press_close)
 	$DevHint.visible = OS.is_debug_build()
 
 	_hide_for_reveal()
 	_reveal()
+
+
+func _process(delta: float) -> void:
+	if _close_wait > 0.0:
+		_close_wait -= delta
+		if _close_wait <= 0.0:
+			_disarm_close()
+	if _remaining < 0.0 or _leaving:
+		return
+	var shown := ceili(_remaining)
+	_remaining -= delta
+	_ring.fraction = maxf(_remaining, 0.0) / COUNTDOWN_SECONDS
+	if _remaining <= 0.0:
+		_launch()
+		return
+	var now := ceili(_remaining)
+	if now != shown:
+		_count_number.text = str(now)
+		Audio.play("countdown")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -80,51 +149,109 @@ func _unhandled_input(event: InputEvent) -> void:
 		_settle()
 
 
-## Everything the reveal brings in starts invisible. The button additionally
-## stops taking input: `disabled` alone leaves a Button on MOUSE_FILTER_STOP, so
-## an invisible 460×84 rectangle would swallow the tap meant to skip the reveal.
+## LET'S GO. The first tap starts the countdown; a tap while it runs goes now.
+func press_go() -> void:
+	if not _revealed:
+		_settle()
+		return
+	_disarm_close()
+	if is_counting():
+		_launch()
+		return
+	_remaining = float(COUNTDOWN_SECONDS)
+	_ring.fraction = 1.0
+	_count_number.text = str(COUNTDOWN_SECONDS)
+	_go_hint.text = "แตะอีกครั้งเพื่อไปเลย"
+	Audio.play("countdown")
+
+
+## The ✕. One stray tap must not throw away a child's run, so the first tap only
+## arms it (red, with a hint) and stops the countdown; a second tap within
+## CLOSE_CONFIRM_SECONDS leaves. LET'S GO or the timeout disarms it.
+func press_close() -> void:
+	if not _revealed:
+		_settle()
+		return
+	if is_close_armed():
+		_leave(exit_target, _exit_to_title)
+		return
+	_stop_countdown()
+	_close_wait = CLOSE_CONFIRM_SECONDS
+	_close_button.theme_type_variation = &"CloseArmed"
+	_close_hint.show()
+
+
+func is_counting() -> bool:
+	return _remaining >= 0.0
+
+
+func is_close_armed() -> bool:
+	return _close_wait > 0.0
+
+
+func _stop_countdown() -> void:
+	_remaining = -1.0
+	_ring.fraction = 1.0
+	_count_number.text = str(COUNTDOWN_SECONDS)
+	_go_hint.text = "แตะเพื่อเริ่ม"
+
+
+func _disarm_close() -> void:
+	_close_wait = 0.0
+	_close_button.theme_type_variation = &"CloseButton"
+	_close_hint.hide()
+
+
+func _launch() -> void:
+	_ring.fraction = 0.0
+	_leave(launch_target, SceneRouter.show_quiz)
+
+
+func _leave(target: Callable, fallback: Callable) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	_remaining = -1.0
+	(target if target.is_valid() else fallback).call()
+
+
+## Ends the run but keeps the signed-in name, as the title's PLAY expects.
+func _exit_to_title() -> void:
+	GameState.reset_campaign()
+	SceneRouter.show_title()
+
+
+## Everything the reveal brings in starts invisible, and the two buttons take no
+## touch: an invisible button would swallow the tap meant to skip the reveal.
 func _hide_for_reveal() -> void:
 	for node in _revealed_nodes():
 		node.modulate.a = 0.0
-	_rule.custom_minimum_size.x = 0.0
-	_title.scale = Vector2(0.94, 0.94)
-	_continue_button.disabled = true
-	_continue_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for button in [_go_button, _close_button]:
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _reveal() -> void:
-	# One frame so the containers have sorted. `size` is zero until then, and the
-	# title's pivot — and so the direction it grows from — would be its top-left
-	# corner instead of its middle.
-	await get_tree().process_frame
-	if not is_inside_tree() or _revealed:
-		return
-	_title.pivot_offset = _title.size * 0.5
-
-	# One parallel tween with a delay per step, rather than a chain: a skip is
-	# then a single `kill()`, and the schedule above reads as the timeline it is.
+	# One parallel tween with a delay per step: a skip is a single `kill()`, and
+	# the schedule above reads as the timeline it is.
 	_reveal_tween = create_tween().set_parallel(true)
-	_fade_in(_mission, MISSION_AT, 0.30)
-	_fade_in(_title, TITLE_AT, 0.45)
-	_reveal_tween.tween_property(_title, "scale", Vector2.ONE, 0.45) \
-		.set_delay(TITLE_AT).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_reveal_tween.tween_property(_rule, "custom_minimum_size:x", RULE_WIDTH, 0.35) \
-		.set_delay(RULE_AT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_fade_in(_callsign, CALLSIGN_AT, 0.30)
-	_fade_in(_story, STORY_AT, 0.50)
-	_fade_in(_continue_button, BUTTON_AT, 0.35)
-	# Under the music rather than on top of it: at full volume `launch` is the
-	# sound of the battle starting, and the battle is three screens away.
-	_reveal_tween.tween_callback(Audio.play.bind("launch", -9.0)).set_delay(TITLE_AT)
+	_fade_in([_badge, _header, _close_button], HEADER_AT)
+	_fade_in([_story_panel], STORY_AT)
+	_fade_in([_fact_panel], FACT_AT)
+	_fade_in([_goals_panel], GOALS_AT)
+	_fade_in([_guide, _speech], GUIDE_AT)
+	_fade_in([_countdown_panel, _go], START_AT)
+	_fade_in([_tip_panel], TIP_AT)
+	# Under the music rather than on top of it.
+	_reveal_tween.tween_callback(Audio.play.bind("launch", -9.0)).set_delay(STORY_AT)
 	_reveal_tween.tween_callback(_settle).set_delay(REVEAL_ENDS)
 
 
-func _fade_in(node: CanvasItem, at: float, duration: float) -> void:
-	_reveal_tween.tween_property(node, "modulate:a", 1.0, duration).set_delay(at)
+func _fade_in(nodes: Array, at: float) -> void:
+	for node in nodes:
+		_reveal_tween.tween_property(node, "modulate:a", 1.0, 0.35).set_delay(at)
 
 
-## The fully-revealed state, reached either by the schedule finishing or by a tap
-## asking for it now. One function, so the two paths cannot drift apart.
+## The fully revealed state, reached by the schedule finishing or by a tap.
 func _settle() -> void:
 	if _revealed:
 		return
@@ -134,18 +261,22 @@ func _settle() -> void:
 	_photo.settle()
 	for node in _revealed_nodes():
 		node.modulate.a = 1.0
-	_title.scale = Vector2.ONE
-	_rule.custom_minimum_size.x = RULE_WIDTH
-	_continue_button.disabled = false
-	_continue_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Focused so the keyboard can drive it too — Enter and Space activate a
-	# focused Button, which keeps the dev loop quick without a second code path.
-	_continue_button.grab_focus()
+	for button in [_go_button, _close_button]:
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Debug builds only, so Enter can drive the dev loop; a kiosk never shows a
+	# focus ring nobody asked for.
+	if OS.is_debug_build():
+		_go_button.grab_focus()
+
+
+func is_revealed() -> bool:
+	return _revealed
 
 
 func _revealed_nodes() -> Array[CanvasItem]:
 	var nodes: Array[CanvasItem] = [
-		_mission, _title, _rule, _callsign, _story, _continue_button
+		_badge, _header, _close_button, _story_panel, _fact_panel, _goals_panel,
+		_guide, _speech, _countdown_panel, _go, _tip_panel,
 	]
 	return nodes
 
@@ -159,32 +290,11 @@ func _is_tap(event: InputEvent) -> bool:
 	)
 
 
-func _advance() -> void:
-	# A press that lands mid-reveal asks for the rest of the screen, not the next
-	# one. Belt and braces with the button being inert until `_settle()`.
-	if not _revealed:
-		_settle()
-		return
-	if _advancing:
-		return
-	_advancing = true
-	SceneRouter.show_fact_card()
-
-
-## DEV ONLY — number keys jump straight to a scene's briefing.
-##
-## Reaching scene 4 otherwise means playing three scenes first, which makes
-## tuning the later spawn tables impractical.
-##
-## Phase 9 was meant to delete this before the kiosk build. Gating it on
-## `OS.is_debug_build()` instead does the same job and survives: a release export
-## — which is what the kiosk and the web build are — has neither the keys nor the
-## hint label, while the editor and `godot --path .` keep both. Deleting it would
-## only have meant writing it again the next time a spawn table needs tuning.
-##
-## It lives on this screen and not on the fact card: it re-enters through
-## `show_briefing()`, which is where the scene's fact is drawn, so from the card
-## it would re-roll the fact and bounce the player a screen backwards.
+## DEV ONLY: number keys jump straight to a scene's briefing, so scene 4's spawn
+## table can be tuned without playing three scenes first. Gated on
+## `OS.is_debug_build()`, so a release export (the kiosk and the web build) has
+## neither the keys nor the hint. It re-enters through `show_briefing()`, which
+## draws the new scene's fact.
 func _handle_debug_jump(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return

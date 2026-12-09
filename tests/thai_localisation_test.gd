@@ -73,6 +73,13 @@ func test_every_line_the_campaign_teaches_is_in_thai() -> void:
 		assert_bool(_has_thai(entry["story"])).override_failure_message(
 			"scene %d's story is still English: %s" % [i, entry["story"]]
 		).is_true()
+		assert_bool(_has_thai(entry["tip"])).override_failure_message(
+			"scene %d's tip is still English: %s" % [i, entry["tip"]]
+		).is_true()
+		for objective in entry["objectives"]:
+			assert_bool(_has_thai(objective)).override_failure_message(
+				"scene %d has an English objective: %s" % [i, objective]
+			).is_true()
 
 		for variant in CampaignData.quiz_count(i):
 			var quiz := CampaignData.quiz(i, variant)

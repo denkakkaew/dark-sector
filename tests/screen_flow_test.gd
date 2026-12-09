@@ -9,7 +9,7 @@
 # were never told.
 extends GdUnitTestSuite
 
-## The `@onready` paths in `Briefing.gd` and `FactCard.gd`. Kept by hand, like the
+## The `@onready` paths in `Briefing.gd` and the menu screens. Kept by hand, like the
 ## sound list in `audio_test.gd` and for the same reason: writing the line here is
 ## the moment to notice the node has to exist. The scene paths are spelled out
 ## rather than taken from `SceneRouter` because an autoload is not available in a
@@ -20,23 +20,31 @@ const REQUIRED_NODES: Dictionary = {
 		"AccentWash",
 		"Photo",
 		"DevHint",
-		"Layout/Column/Mission",
-		"Layout/Column/Title",
-		"Layout/Column/Rule",
-		"Layout/Column/Callsign",
-		"Layout/Column/Story",
-		"Layout/Column/ContinueButton",
-	],
-	"res://scenes/FactCard.tscn": [
-		"AccentWash",
-		"Photo",
-		"Layout/Column/Mission",
-		"Layout/Column/Card",
-		"Layout/Column/Card/CardBox/Badge",
-		"Layout/Column/Card/CardBox/Rule",
-		"Layout/Column/Card/CardBox/FactText",
-		"Layout/Column/Remember",
-		"Layout/Column/ContinueButton",
+		"Badge",
+		"Badge/Row/Number",
+		"Badge/Row/Words/Mission",
+		"Badge/Row/Words/SceneTitle",
+		"Header",
+		"CloseButton",
+		"CloseHint",
+		"Story",
+		"Story/Box/Text",
+		"Story/Box/Callsign",
+		"Fact",
+		"Fact/Box/Text",
+		"Fact/Box/Illustration",
+		"Guide",
+		"Speech",
+		"Countdown",
+		"Countdown/Box/Ring",
+		"Countdown/Box/Ring/Number",
+		"Go",
+		"Go/GoButton",
+		"Go/GoHint",
+		"Goals",
+		"Goals/Box/List",
+		"Tip",
+		"Tip/Row/Text",
 	],
 	"res://scenes/Title.tscn": [
 		"Attract",
@@ -72,13 +80,12 @@ const REQUIRED_NODES: Dictionary = {
 	],
 }
 
-## The two screens that read the drawn fact. Neither may draw it — see
+## The screens that read the drawn fact. None may draw it — see
 ## `SceneRouter.show_briefing()`.
 ## The space-facts browser is on the list too: it reads every fact, and drawing a
 ## variant there would change which fact the next run teaches.
 const READING_SCREENS: PackedStringArray = [
 	"res://scripts/Briefing.gd",
-	"res://scripts/FactCard.gd",
 	"res://scripts/SpaceFacts.gd",
 ]
 
@@ -89,7 +96,6 @@ func test_every_screen_the_router_can_reach_exists_on_disk() -> void:
 		SceneRouter.TITLE,
 		SceneRouter.SIGN_IN,
 		SceneRouter.BRIEFING,
-		SceneRouter.FACT_CARD,
 		SceneRouter.QUIZ,
 		SceneRouter.GAME,
 		SceneRouter.RESULTS,
@@ -103,7 +109,6 @@ func test_every_screen_the_router_can_reach_exists_on_disk() -> void:
 
 func test_the_router_and_this_suite_agree_on_the_new_screen() -> void:
 	assert_str(SceneRouter.BRIEFING).is_equal("res://scenes/Briefing.tscn")
-	assert_str(SceneRouter.FACT_CARD).is_equal("res://scenes/FactCard.tscn")
 
 
 func test_each_reading_screen_has_the_nodes_its_script_reaches_for() -> void:
@@ -129,10 +134,10 @@ func test_neither_reading_screen_rolls_its_own_quiz_variant() -> void:
 			.not_contains("roll_quiz_variant")
 
 
-func test_the_fact_card_is_reached_from_the_briefing_and_leads_to_the_quiz() -> void:
-	# The split's whole point is the order of the three screens; this pins it to
-	# the router rather than to whichever button happened to be wired last.
+func test_the_briefing_leads_straight_to_the_quiz() -> void:
+	# The briefing holds the fact card itself now (ticket 9), so the quiz is the
+	# very next screen, and nothing routes to a separate fact card any more.
 	assert_str(FileAccess.get_file_as_string("res://scripts/Briefing.gd")) \
-		.contains("SceneRouter.show_fact_card()")
-	assert_str(FileAccess.get_file_as_string("res://scripts/FactCard.gd")) \
-		.contains("SceneRouter.show_quiz()")
+		.contains("SceneRouter.show_quiz")
+	assert_bool(ResourceLoader.exists("res://scenes/FactCard.tscn")).is_false()
+	assert_bool(SceneRouter.has_method("show_fact_card")).is_false()

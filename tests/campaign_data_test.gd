@@ -42,6 +42,23 @@ func test_every_scene_has_a_story_and_a_pool_of_facts_to_teach() -> void:
 				assert_str(answer).is_not_empty()
 
 
+func test_every_briefing_has_three_objectives_a_tip_and_an_illustration() -> void:
+	# The mission briefing (ticket 9) lists exactly three objectives, shows one
+	# tip, and draws the scene's illustration under its DID YOU KNOW fact. A
+	# missing illustration only hides the picture, silently, so check the disk.
+	for i in range(1, CampaignData.count() + 1):
+		var entry := CampaignData.scene(i)
+		var objectives: Array = entry["objectives"]
+		assert_int(objectives.size()).is_equal(3)
+		for objective in objectives:
+			assert_str(objective).is_not_empty()
+		assert_str(entry["tip"]).is_not_empty()
+		assert_bool(ResourceLoader.exists(entry["illustration"])) \
+			.override_failure_message(
+				"scene %d's illustration is missing: %s" % [i, entry["illustration"]]
+			).is_true()
+
+
 func test_no_scene_hides_its_answer_in_the_same_slot_every_time() -> void:
 	# Kids find "it's always the first button" long before they find any
 	# astronomy, and then the quiz stops teaching anything at all.

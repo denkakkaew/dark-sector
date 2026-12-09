@@ -2,7 +2,7 @@ extends Control
 ## The living space backdrop behind the briefing and the quiz: Earth held well
 ## back, with alien ships patrolling across it.
 ##
-## Both screens are text screens first — the fact card is the whole point of the
+## Both screens are text screens first — the fact card is the point of the
 ## briefing, and a misread question is a wasted energy bar — so everything here
 ## is deliberately faint and slow. The opacities below are the knobs to reach for
 ## if it ever competes with the words in front of it.

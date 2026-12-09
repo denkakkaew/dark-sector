@@ -3,8 +3,8 @@ extends Control
 ## The scene's own photograph, held still behind a menu screen.
 ##
 ## Same images and the same cover-fit as the title's attract cycle — this is that
-## screen's still frame rather than its slideshow. The briefing and the fact card
-## both use it, so a mission reads as a *place* from the moment it opens instead
+## screen's still frame rather than its slideshow. The briefing and the space-facts
+## browser both use it, so a mission reads as a *place* from the moment it opens instead
 ## of only once the battle loads.
 ##
 ## The pictures are photographs of the real `Game.tscn` scenes with the HUD
@@ -56,7 +56,7 @@ func _ready() -> void:
 
 
 ## Switch to another destination's still, cross-fading from the current one.
-## The briefing and fact card never need this — they show the scene being played,
+## The briefing never needs this — it shows the scene being played,
 ## read in `_ready()` — but the space-facts browser changes destination in place.
 func show_destination(index: int) -> void:
 	var path := IMAGE_PATH % index

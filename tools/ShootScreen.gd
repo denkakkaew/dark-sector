@@ -40,6 +40,12 @@ func _ready() -> void:
 	viewport.size_2d_override_stretch = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
+	# Screens that read the run before they draw (the briefing): SHOOT_SCENE=3
+	# photographs Mars' briefing, SHOOT_NAME the callsign of a signed-in player.
+	if OS.has_environment("SHOOT_SCENE"):
+		GameState.scene_index = int(OS.get_environment("SHOOT_SCENE"))
+	if OS.has_environment("SHOOT_NAME"):
+		GameState.player_name = OS.get_environment("SHOOT_NAME")
 	var screen: Node = load(scene_path).instantiate()
 	viewport.add_child(screen)
 	if args.size() > 4:

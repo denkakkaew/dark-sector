@@ -18,7 +18,7 @@ extends Node
 ## rather than a shorter timeout.
 
 ## Seconds of no input at all before the kiosk resets itself. Long, because the
-## fact card is a screen kids are *supposed* to sit still in front of and reading
+## briefing is a screen kids are *supposed* to sit still in front of and reading
 ## it is not idling.
 ##
 ## Splitting the briefing in two did not change what this measures. The handoff

@@ -42,18 +42,33 @@ const MODE_SWOOP: int = 3
 ##   sit in a scene forever. One flat minute for every scene — the later waves
 ##   are longer, but they are also faster, so they do not need more clock.
 ##
+## The briefing (one screen: story, fact, objectives, tip) also reads:
+##
+## - `objectives` — exactly three short lines for its YOUR OBJECTIVES panel.
+##   They must describe this scene's real battle, never a feature the game does
+##   not have: the wave, ships getting through, the energy bar, the flight modes
+##   `mode_weights` brings in, Mars' `ore_carriers`.
+## - `tip` — one line along the bottom of the briefing, held to the same rule.
+## - `illustration` — the picture under the DID YOU KNOW? fact: a painting of the
+##   destination itself (Earth from orbit, the Moon, Mars, the night city). Not
+##   `look.photo`, which for the Moon is only a sky of stars.
+##
 ## `quiz` is the scene's pool of teaching moments — one is drawn per run and the
-## fact card and the quiz screen both read that same one, so the question is
+## briefing's fact card and the quiz screen both read that same one, so the question is
 ## always about the fact the player was just shown. Each entry is self-contained:
 ##
-## - `fact` — the fact card screen's "รู้หรือไม่?". True, and short enough to read
+## - `fact` — the briefing's "รู้หรือไม่?" card. True, and short enough to read
 ##   at a glance; the card is sized for roughly the length of the ones here.
+##   Thai has no spaces between words, so lines wrap where ICU's dictionary finds
+##   a word break, and a name it doesn't know (โอลิมปัส) or a compound
+##   (ผู้พิทักษ์) can split mid-word. A `\u2060` (word joiner) between its
+##   syllables holds it together; it draws as nothing.
 ## - `question` / `answers` / `correct` — three big touch buttons and the index of
 ##   the right one. The correct index is varied deliberately across the pool: kids
 ##   spot "it's always the first one" long before they learn any astronomy.
 ##
 ## `accent` is the scene's signature colour, from the storyboard's per-scene
-## palette. The briefing, fact card and quiz tint themselves with it so the four missions
+## palette. The briefing and quiz tint themselves with it so the four missions
 ## read as different places before any real art exists; the `look` block below
 ## keeps the battle in step with them.
 ##
@@ -82,6 +97,13 @@ const SCENES: Array = [
 		"title": "สถานีอวกาศ ISS — เผชิญหน้าครั้งแรก",
 		"accent": Color(0.24, 0.55, 0.9),
 		"story": "ยานสอดแนมต่างดาวกำลังบุกสถานีอวกาศนานาชาติ — ประจำป้อมปืนเดี๋ยวนี้!",
+		"objectives": [
+			"ยิงยานสอดแนมต่างดาวให้ตก",
+			"อย่าให้ยานลำไหนหลุดถึงสถานี ISS",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "เล็งให้ตรงแล้วค่อยยิง ยานทุกลำที่ยิงตกได้คะแนน!",
+		"illustration": "res://assets/backdrop/space_earth.png",
 		"quiz": [
 			{
 				"fact": "สถานีอวกาศ ISS โคจรสูงราว 400 กม. เหนือพื้นโลก ด้วยความเร็วราว 28,000 กม./ชม. นักบินอวกาศบนสถานีจึงเห็นดวงอาทิตย์ขึ้นถึง 16 ครั้งต่อวัน!",
@@ -149,6 +171,13 @@ const SCENES: Array = [
 		"title": "ดวงจันทร์ — ฐานทัพหน้า",
 		"accent": Color(0.62, 0.66, 0.72),
 		"story": "มนุษย์ต่างดาวกำลังสร้างฐานลับอยู่ด้านไกลของดวงจันทร์ สกัดยานลงจอดให้ได้!",
+		"objectives": [
+			"สกัดยานลงจอดของต่างดาว",
+			"ระวังยานที่บินฉากไปด้านข้าง",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "ยานบางลำบินฉากไปข้าง ๆ เล็งดักทางที่มันกำลังจะไป",
+		"illustration": "res://assets/backdrop/moon_surface.png",
 		"quiz": [
 			{
 				"fact": "ดวงจันทร์อยู่ห่างจากโลก 384,400 กม. และมีแรงโน้มถ่วงเพียง 1 ใน 6 ของโลก แถมเรายังเห็นด้านเดิมของมันเสมอ!",
@@ -223,9 +252,16 @@ const SCENES: Array = [
 		"title": "ดาวอังคาร — ศึกชิงแร่",
 		"accent": Color(0.82, 0.38, 0.2),
 		"story": "โดรนต่างดาวกำลังขโมยแร่จากดาวอังคารไปเป็นเชื้อเพลิงให้กองยาน สกัดยานขนแร่ให้ได้!",
+		"objectives": [
+			"หยุดยานขนแร่หุ้มเกราะทั้ง 3 ลำ",
+			"ตามยิงยานที่บินส่ายไปมา",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "ยานขนแร่บินช้าแต่หุ้มเกราะ ยิง 3 นัดจึงตก และได้คะแนนสูง!",
+		"illustration": "res://assets/backdrop/mars_surface.png",
 		"quiz": [
 			{
-				"fact": "ดาวอังคารมีสีแดงเพราะสนิมเหล็กในดิน และยังมีภูเขาไฟที่สูงที่สุดในระบบสุริยะชื่อ โอลิมปัส มอนส์",
+				"fact": "ดาวอังคารมีสีแดงเพราะสนิมเหล็กในดิน และยังมีภูเขาไฟที่สูงที่สุดในระบบสุริยะชื่อ โอ\u2060ลิม\u2060ปัส มอนส์",
 				"question": "ทำไมดาวอังคารถึงดูเป็นสีแดง?",
 				"answers": ["เพราะดินเต็มไปด้วยสนิมเหล็ก", "เพราะมันร้อนมาก", "เพราะมนุษย์ต่างดาวทาสีไว้"],
 				"correct": 0,
@@ -237,8 +273,8 @@ const SCENES: Array = [
 				"correct": 1,
 			},
 			{
-				"fact": "โอลิมปัส มอนส์ บนดาวอังคารคือภูเขาไฟที่สูงที่สุดในระบบสุริยะ สูงราวสามเท่าของยอดเขาเอเวอเรสต์",
-				"question": "โอลิมปัส มอนส์ สูงเทียบกับยอดเขาเอเวอเรสต์อย่างไร?",
+				"fact": "โอ\u2060ลิม\u2060ปัส มอนส์ บนดาวอังคารคือภูเขาไฟที่สูงที่สุดในระบบสุริยะ สูงราวสามเท่าของยอดเขาเอเวอเรสต์",
+				"question": "โอ\u2060ลิม\u2060ปัส มอนส์ สูงเทียบกับยอดเขาเอเวอเรสต์อย่างไร?",
 				"answers": ["สูงกว่าราวสามเท่า", "สูงแค่ครึ่งเดียว", "สูงเท่ากันพอดี"],
 				"correct": 0,
 			},
@@ -300,7 +336,14 @@ const SCENES: Array = [
 		"name": "โลก",
 		"title": "วงโคจรโลก — ด่านสุดท้าย",
 		"accent": Color(0.86, 0.24, 0.28),
-		"story": "ถึงเวลาแล้ว กองทัพต่างดาวมาถึงโลกของเรา ตั้งรับให้อยู่นะ ผู้พิทักษ์!",
+		"story": "ถึงเวลาแล้ว กองทัพต่างดาวมาถึงโลกของเรา ตั้งรับให้อยู่นะ ผู้\u2060พิทักษ์!",
+		"objectives": [
+			"ยิงกองทัพต่างดาวที่บุกมาถึงโลก",
+			"ระวังยานที่โฉบดิ่งลงมาหา",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "ยานมาเร็วและเยอะ ยิงลำที่ใกล้ที่สุดก่อน",
+		"illustration": "res://assets/backdrop/earth_city.png",
 		"quiz": [
 			{
 				"fact": "ชั้นบรรยากาศและสนามแม่เหล็กของโลกคอยปกป้องเราจากรังสีในอวกาศอยู่ทุกวัน",
@@ -431,7 +474,7 @@ static func quiz_count(index: int) -> int:
 	return scene(index)["quiz"].size()
 
 
-## One variant from a scene's pool: the fact card and the question about it.
+## One variant from a scene's pool: the fact and the question about it.
 ##
 ## `variant` is clamped rather than trusted, for the same reason `scene()` clamps
 ## its index — it is carried in `GameState` across a scene change, and a pool of

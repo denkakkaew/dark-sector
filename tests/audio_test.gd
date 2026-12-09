@@ -27,7 +27,7 @@ const SOUNDS_IN_USE: PackedStringArray = [
 	"victory",          # HUD._on_scene_cleared, last scene
 	"quiz_correct",     # Quiz._on_answer_pressed
 	"quiz_wrong",       # Quiz._on_answer_pressed
-	"countdown",        # Quiz._run_countdown, FactCard._reveal
+	"countdown",        # Quiz._run_countdown, Briefing.press_go/_process
 	"launch",           # Quiz._launch, Briefing._reveal
 	"ui_click",         # Audio._on_any_button_pressed, every button in the game
 	"ui_key",           # SignIn._on_key_pressed
@@ -70,7 +70,7 @@ func test_the_battle_is_the_only_screen_with_its_own_bed() -> void:
 	assert_str(Audio.bed_for_scene(SceneRouter.GAME)).is_equal("battle")
 	for screen in [
 		SceneRouter.TITLE, SceneRouter.SIGN_IN, SceneRouter.BRIEFING,
-		SceneRouter.FACT_CARD, SceneRouter.QUIZ, SceneRouter.RESULTS,
+		SceneRouter.QUIZ, SceneRouter.RESULTS, SceneRouter.SPACE_FACTS,
 	]:
 		assert_str(Audio.bed_for_scene(screen)).is_equal("menu")
 
@@ -89,7 +89,7 @@ func test_every_destination_has_a_photograph_for_the_attract_screen() -> void:
 	# A scene with no still is dropped from the cycle without a word, so the
 	# title would quietly advertise three destinations out of four.
 	#
-	# It guards the briefing and the fact card too: `DestinationBackdrop` shows
+	# It guards the briefing and the space-facts browser too: `DestinationBackdrop` shows
 	# the same photographs held still, and `AttractBackdrop.IMAGE_PATH` is an
 	# alias of its constant, so one missing file is one silently plain screen in
 	# three places rather than one.

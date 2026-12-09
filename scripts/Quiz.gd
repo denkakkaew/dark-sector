@@ -29,7 +29,7 @@ var _skippable: bool = false
 
 func _ready() -> void:
 	var index := GameState.scene_index
-	# The variant the fact card just showed — drawn once per scene by the router,
+	# The variant the briefing's fact card just showed — drawn once per scene by the router,
 	# so this screen asks about the card the player actually read.
 	var entry := GameState.quiz_entry()
 	_correct_index = entry["correct"]
