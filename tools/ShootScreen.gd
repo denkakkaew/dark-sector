@@ -3,7 +3,7 @@ extends Node
 ##
 ##   godot --path . res://tools/ShootScreen.tscn -- <res://scenes/X.tscn> <out.png> [WxH] [frames] [Node:method]
 ##
-## `Node:method[:int]` is called on the screen once it is up — `SettingsPanel:open`
+## `Node:method[:arg]` (an int, or else text) is called on the screen once it is up — `SettingsPanel:open`
 ## photographs the title with its settings pop-up showing, `.:show_destination:3`
 ## the space-facts screen on its third tab. `.` is the root. A trailing `*N` calls
 ## it N times — `Attract:_advance*2` with ~160 frames is the title on its third
@@ -53,7 +53,10 @@ func _ready() -> void:
 			var call := spec[0].split(":")
 			for n in repeat:
 				if call.size() > 2:
-					screen.get_node(call[0]).call(call[1], int(call[2]))
+					# A number goes as an int, anything else as text:
+					# `.:type_key:ก` types a letter on the sign-in keyboard.
+					var arg: Variant = int(call[2]) if call[2].is_valid_int() else call[2]
+					screen.get_node(call[0]).call(call[1], arg)
 				else:
 					screen.get_node(call[0]).call(call[1])
 

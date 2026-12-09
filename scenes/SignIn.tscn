@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/SignIn.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/star_stud.svg" id="4"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_field"]
 content_margin_left = 22.0
@@ -95,33 +96,118 @@ theme_override_styles/pressed = SubResource("StyleBox_play")
 theme_override_styles/focus = SubResource("StyleBox_play")
 text = "✔  เล่นเลย"
 
-; The keyboard's frame, after the sign-in reference: a dark navy panel with a
-; thick, glowing blue border (KeyboardFrame in the menu theme). The theme is set
-; here so every key inside can pick its look by theme_type_variation.
+; The keyboard's frame, after the sign-in reference (tracker ticket 8): a thick,
+; glowing blue rim (KeyboardFrame in the menu theme) around a deeper navy inset
+; (KeyboardInset) — the reference's two-tone frame — with gold star studs on the
+; rim. The theme is set here so every key inside can pick its look by
+; theme_type_variation.
 [node name="KeyboardFrame" type="PanelContainer" parent="Layout/Column"]
 size_flags_horizontal = 4
 theme = ExtResource("3")
 theme_type_variation = &"KeyboardFrame"
 
+[node name="KeyboardInset" type="PanelContainer" parent="Layout/Column/KeyboardFrame"]
+theme_type_variation = &"KeyboardInset"
+
 ; Rows of keys are generated into this by SignIn.gd — see the note there about
 ; why the kiosk needs its own keyboard rather than the engine's. As wide as the
 ; widest row (13 keys), so the frame keeps one size on every page.
-[node name="Keyboard" type="VBoxContainer" parent="Layout/Column/KeyboardFrame"]
+[node name="Keyboard" type="VBoxContainer" parent="Layout/Column/KeyboardFrame/KeyboardInset"]
 custom_minimum_size = Vector2(930, 0)
 theme_override_constants/separation = 6
 
 ; Four rows' height whatever the page shows (English has three, the number pad
 ; four short ones), so the field and PLAY above never jump when switching.
 ; Centred, so a shorter page sits in the middle of the frame, not against an edge.
-[node name="Keys" type="VBoxContainer" parent="Layout/Column/KeyboardFrame/Keyboard"]
+[node name="Keys" type="VBoxContainer" parent="Layout/Column/KeyboardFrame/KeyboardInset/Keyboard"]
 custom_minimum_size = Vector2(0, 234)
 theme_override_constants/separation = 6
 alignment = 1
 
 ; Shift, 123, ไทย|EN, space, ◄ ►, clear, backspace — the same on every page.
-[node name="Controls" type="HBoxContainer" parent="Layout/Column/KeyboardFrame/Keyboard"]
+[node name="Controls" type="HBoxContainer" parent="Layout/Column/KeyboardFrame/KeyboardInset/Keyboard"]
 theme_override_constants/separation = 6
 alignment = 1
+
+; Gold star studs on the rim, sitting on its top and bottom edges near the
+; corners — never over a key (the keys start below the top edge's star and end
+; above the bottom one's). Decoration only: they take no touch.
+[node name="Studs" type="Control" parent="Layout/Column/KeyboardFrame"]
+mouse_filter = 2
+
+[node name="StudTopLeft" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 26.0
+offset_top = -14.0
+offset_right = 48.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudTopRight" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = -48.0
+offset_top = -14.0
+offset_right = -26.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudBottomLeft" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_left = 26.0
+offset_top = -8.0
+offset_right = 48.0
+offset_bottom = 14.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudBottomRight" type="TextureRect" parent="Layout/Column/KeyboardFrame/Studs"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -48.0
+offset_top = -8.0
+offset_right = -26.0
+offset_bottom = 14.0
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+; The astronaut beside the keys (tracker ticket 8), standing in the left margin
+; and over the frame's lower-left corner, where the shorter rows leave the frame
+; empty: below Kedmanee's full-width second row (y 420 on the 648 canvas, with 4px
+; kept for the float) and left of the first key of row 4 (x 147). SignIn.gd loads the art (assets/ui/characters/astronaut.png) and hides
+; this if it is missing. Never takes a touch: it overlaps the frame, not a key,
+; and tests/sign_in_keyboard_test.gd checks that on every page.
+[node name="Astronaut" type="TextureRect" parent="."]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 0.0
+offset_top = -220.0
+offset_right = 145.0
+offset_bottom = -6.0
+mouse_filter = 2
+texture_filter = 5
+expand_mode = 1
+stretch_mode = 5
 
 [node name="BackButton" type="Button" parent="."]
 offset_left = 24.0

@@ -19,6 +19,11 @@ extends Control
 ## or language never touches the text or the caret. The field keeps focus the
 ## whole time — no key ever takes it — so a hardware keyboard, a tap inside the
 ## field and the on-screen keys can all be used in the same sitting.
+##
+## Deleting (ticket 7): ⌫ ends the last letter row, as in the sign-in reference,
+## two keys wide with an icon and a word; CLEAR sits in the control row and needs
+## two taps — the first only arms it (red, "ยืนยัน?"), so a stray finger can
+## never wipe a name. Both go dim while there is nothing to delete.
 
 enum Mode { THAI, ENGLISH, NUMBERS }
 enum Shift { OFF, ONCE, LOCKED }
@@ -44,7 +49,8 @@ const KEDMANEE := {
 
 ## The same 94 characters in the order Thai children learn them: all 44
 ## consonants (ก ไก่, ข ไข่, …) on the base layer, the vowels, tone marks, Thai
-## digits and punctuation behind shift.
+## digits and punctuation behind shift. Like every layout, its last row leaves
+## room for the two-key ⌫ that ends it.
 ##
 ## NOTE: Kedmanee is a *touch-typing* layout — its order is by letter frequency,
 ## not by the ก ข ค alphabet a child recites. If kiosk observation shows kids
@@ -59,8 +65,8 @@ const ALPHABETICAL := {
 	"shift": [
 		"ะัาำิีึืฺุูเแ",
 		"โใไๅๆ่้๊๋็์ํฯ",
-		"ฤฦ๐๑๒๓๔๕๖๗๘๙",
-		"_/-%+฿\",.()?",
+		"ฤฦ๐๑๒๓๔๕๖๗๘๙_",
+		"/-%+฿\",.()?",
 	],
 }
 
@@ -86,12 +92,27 @@ const KEY_SIZE := Vector2(66, 54)
 ## line; this clears it, so locking shift never nudges the screen above it.
 const CONTROL_HEIGHT: float = 58.0
 const KEY_GAP: int = 6
+## The widest a row can be, in keys: the 13 of Kedmanee's top row.
+const ROW_UNITS: float = 13.0
+## ⌫ ends the last row of every page and is two keys wide — the biggest target
+## on the keyboard, because it is the one a child hits most.
+const BACKSPACE_WIDTH: float = 2.0
+## How long an armed CLEAR waits for the second tap that confirms it.
+const CLEAR_CONFIRM_SECONDS: float = 3.0
 ## Two taps on shift closer together than this lock it.
 const DOUBLE_TAP_SECONDS: float = 0.4
 
 const SHIFT_LABEL := "⇧"
 const SHIFT_LOCKED_LABEL := "⇪"
-const BACKSPACE := "⌫"
+## ⌫ and CLEAR carry an icon and a word. The icons are SVG, not font glyphs:
+## they draw the same on the kiosk and in the web build, where the symbol
+## fallback font does not exist.
+const BACKSPACE_LABEL := "ลบ"
+const BACKSPACE_ICON := preload("res://assets/ui/icons/backspace.svg")
+const CLEAR_ICON := preload("res://assets/ui/icons/trash.svg")
+const CLEAR_CONFIRM_LABEL := "ยืนยัน?"
+## The icons' drawn width, so a 64px SVG sits beside the word at key-label size.
+const ICON_WIDTH: int = 26
 const LEFT := "◄"
 const RIGHT := "►"
 const SPACE_LABEL := "เว้นวรรค"
@@ -105,9 +126,17 @@ const BACK_TO_ENGLISH_LABEL := "ABC"
 
 @onready var _name_field: LineEdit = $Layout/Column/FieldBox/NameField
 @onready var _play_button: Button = $Layout/Column/PlayButton
-@onready var _keys: VBoxContainer = $Layout/Column/KeyboardFrame/Keyboard/Keys
-@onready var _controls: HBoxContainer = $Layout/Column/KeyboardFrame/Keyboard/Controls
+@onready var _keys: VBoxContainer = $Layout/Column/KeyboardFrame/KeyboardInset/Keyboard/Keys
+@onready var _controls: HBoxContainer = $Layout/Column/KeyboardFrame/KeyboardInset/Keyboard/Controls
 @onready var _back_button: Button = $BackButton
+@onready var _astronaut: TextureRect = $Astronaut
+
+## The astronaut beside the keys (ticket 8). Generated art, prepared by
+## tools/prepare_astronaut.gd from the prompt in tools/character_prompts.md.
+const ASTRONAUT_PATH := "res://assets/ui/characters/astronaut.png"
+## How far the astronaut floats up and down, and how long one way takes.
+const ASTRONAUT_FLOAT := 4.0
+const ASTRONAUT_FLOAT_SECONDS := 1.8
 
 var mode: Mode = Mode.THAI
 var shift: Shift = Shift.OFF
@@ -122,6 +151,11 @@ var _shift_key: Button
 var _numbers_key: Button
 var _thai_key: Button
 var _english_key: Button
+var _clear_key: Button
+## Rebuilt with the rows it ends, so this always points at the one on screen.
+var _backspace_key: Button
+## When CLEAR was armed by its first tap, in seconds; negative while unarmed.
+var _clear_armed_at: float = -1.0
 
 var _leaving: bool = false
 
@@ -140,12 +174,14 @@ func _ready() -> void:
 	_show_layer()
 	_play_button.pressed.connect(_play)
 	_back_button.pressed.connect(_on_back_pressed)
-	_refresh_play_button()
+	_refresh_editing()
+	_show_astronaut()
 
 
 # --- Public: the keyboard's actions, also used by tests and tools/ShootScreen ---
 
 func set_mode(new_mode: Mode) -> void:
+	_disarm_clear()
 	if new_mode != Mode.NUMBERS:
 		_last_letters = new_mode
 	mode = new_mode
@@ -157,7 +193,8 @@ func set_mode(new_mode: Mode) -> void:
 func press_shift() -> void:
 	if mode == Mode.NUMBERS:
 		return
-	var now := Time.get_ticks_msec() / 1000.0
+	_disarm_clear()
+	var now := _now()
 	match shift:
 		Shift.OFF:
 			shift = Shift.ONCE
@@ -171,6 +208,7 @@ func press_shift() -> void:
 
 ## Types one character at the caret, as a character key does.
 func type_key(character: String) -> void:
+	_disarm_clear()
 	_insert(character)
 	# One-shot shift is spent by a character, and only by a character: moving the
 	# caret or deleting does not use it up.
@@ -180,6 +218,7 @@ func type_key(character: String) -> void:
 
 
 func type_space() -> void:
+	_disarm_clear()
 	var text := _name_field.text
 	var caret := _name_field.caret_column
 	# Never a leading space or two in a row: the board would show them as a gap
@@ -190,6 +229,7 @@ func type_space() -> void:
 
 
 func backspace() -> void:
+	_disarm_clear()
 	var caret := _name_field.caret_column
 	if caret == 0:
 		return
@@ -198,13 +238,40 @@ func backspace() -> void:
 	_set_text(text.substr(0, caret - 1) + text.substr(caret), caret - 1)
 
 
+## Empties the field at once. The CLEAR key does not call this directly — it
+## goes through press_clear() and its confirming second tap.
 func clear() -> void:
+	_disarm_clear()
 	_set_text("", 0)
+
+
+## What the CLEAR key does: the first tap arms it (red, "ยืนยัน?"), a second tap
+## within CLEAR_CONFIRM_SECONDS clears. Anything else pressed in between, or the
+## time running out, disarms it — so a finger that brushes it never costs a name.
+func press_clear() -> void:
+	if _name_field.text.is_empty():
+		return
+	var now := _now()
+	if clear_armed() and now - _clear_armed_at <= CLEAR_CONFIRM_SECONDS:
+		clear()
+		return
+	_clear_armed_at = now
+	_refresh_editing()
+	get_tree().create_timer(CLEAR_CONFIRM_SECONDS).timeout.connect(
+		func() -> void:
+			# Only the timer of the arming still in force may disarm it.
+			if _clear_armed_at == now:
+				_disarm_clear())
+
+
+func clear_armed() -> bool:
+	return _clear_armed_at >= 0.0
 
 
 ## Moves the caret one whole character — a letter with its vowel and tone marks —
 ## so it can never stop between ก and the ่ written over it.
 func move_caret(step: int) -> void:
+	_disarm_clear()
 	var caret := _name_field.caret_column
 	var stops := _caret_stops(_name_field.text)
 	if step < 0:
@@ -246,11 +313,13 @@ func _build_controls() -> void:
 	_numbers_key = _make_control("NumbersKey", NUMBERS_LABEL, 1.3, _on_numbers_pressed, &"KeyAccent")
 	_thai_key = _make_control("ThaiKey", THAI_LABEL, 1.1, set_mode.bind(Mode.THAI), &"KeyToggle")
 	_english_key = _make_control("EnglishKey", ENGLISH_LABEL, 1.1, set_mode.bind(Mode.ENGLISH), &"KeyToggle")
-	_make_control("SpaceKey", SPACE_LABEL, 2.6, type_space, &"KeyAccent")
+	_make_control("SpaceKey", SPACE_LABEL, 3.0, type_space, &"KeyAccent")
 	_make_control("LeftKey", LEFT, 1.0, move_caret.bind(-1), &"KeyCap")
 	_make_control("RightKey", RIGHT, 1.0, move_caret.bind(1), &"KeyCap")
-	_make_control("ClearKey", CLEAR_LABEL, 1.3, clear, &"KeyClear")
-	_make_control("BackspaceKey", BACKSPACE, 1.3, backspace, &"KeyCap")
+	# Wide enough for "ยืนยัน?" beside the icon too, so arming it never resizes
+	# the key and shifts the row.
+	_clear_key = _make_control("ClearKey", CLEAR_LABEL, 2.0, press_clear, &"KeyClear")
+	_give_icon(_clear_key, CLEAR_ICON)
 
 
 ## `style` is one of the menu theme's key looks, after the sign-in reference:
@@ -332,6 +401,23 @@ func _rebuild_keys(rows: Array) -> void:
 				Audio.play("ui_key", -6.0, 0.05)
 				type_key(key.text))
 			row_node.add_child(key)
+	# ⌫ ends the last row, where the reference puts it. It is not a character key:
+	# the relabelling in _show_layer() walks only the row's characters, so this
+	# one is never relabelled.
+	_backspace_key = _new_key(BACKSPACE_LABEL, BACKSPACE_WIDTH)
+	_backspace_key.name = "BackspaceKey"
+	_backspace_key.add_theme_font_size_override("font_size", 22)
+	_give_icon(_backspace_key, BACKSPACE_ICON)
+	_backspace_key.pressed.connect(func() -> void:
+		Audio.play("ui_key", -6.0, 0.05)
+		backspace())
+	_keys.get_child(_keys.get_child_count() - 1).add_child(_backspace_key)
+
+
+func _give_icon(key: Button, icon: Texture2D) -> void:
+	key.icon = icon
+	key.add_theme_constant_override("icon_max_width", ICON_WIDTH)
+	key.add_theme_constant_override("h_separation", 8)
 
 
 func _refresh_controls() -> void:
@@ -346,6 +432,7 @@ func _refresh_controls() -> void:
 	# On the number page the language it will return to stays lit.
 	_thai_key.set_pressed_no_signal(_last_letters == Mode.THAI)
 	_english_key.set_pressed_no_signal(_last_letters == Mode.ENGLISH)
+	_refresh_editing()
 
 
 func _on_numbers_pressed() -> void:
@@ -365,7 +452,17 @@ func _insert(characters: String) -> void:
 func _set_text(text: String, caret: int) -> void:
 	_name_field.text = text
 	_name_field.caret_column = caret
-	_refresh_play_button()
+	_refresh_editing()
+
+
+func _disarm_clear() -> void:
+	if clear_armed():
+		_clear_armed_at = -1.0
+		_refresh_editing()
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 ## Every caret position that is not inside a cluster: 0, then the end of each
@@ -381,15 +478,44 @@ func _caret_stops(text: String) -> PackedInt32Array:
 	return stops
 
 
+## Typing on a hardware keyboard: the field changed under an armed CLEAR.
 func _on_name_changed(_text: String) -> void:
-	_refresh_play_button()
+	_clear_armed_at = -1.0
+	_refresh_editing()
 
 
+## Everything that depends on what is in the field.
+##
 ## PLAY stays disabled on an empty name rather than substituting a default one.
 ## An unnamed row on a shared board belongs to nobody, and the whole point of
-## this screen is that the score has an owner.
-func _refresh_play_button() -> void:
+## this screen is that the score has an owner. ⌫ and CLEAR go dim with nothing
+## to delete, and CLEAR shows whether it is armed.
+func _refresh_editing() -> void:
+	var empty := _name_field.text.is_empty()
 	_play_button.disabled = _name_field.text.strip_edges().is_empty()
+	if empty:
+		_clear_armed_at = -1.0
+	if _backspace_key:
+		_backspace_key.disabled = empty
+	if _clear_key:
+		_clear_key.disabled = empty
+		var armed := clear_armed()
+		_clear_key.theme_type_variation = &"KeyDanger" if armed else &"KeyClear"
+		_clear_key.text = CLEAR_CONFIRM_LABEL if armed else CLEAR_LABEL
+
+
+## Shows the astronaut, floating gently, or hides the slot if the art is not in
+## yet — a missing picture is a warning, never a broken sign-in screen.
+func _show_astronaut() -> void:
+	if not ResourceLoader.exists(ASTRONAUT_PATH):
+		push_warning("no astronaut art at %s; see tools/character_prompts.md" % ASTRONAUT_PATH)
+		_astronaut.hide()
+		return
+	_astronaut.texture = load(ASTRONAUT_PATH)
+	var rest := _astronaut.position.y
+	var bob := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(_astronaut, "position:y", rest - ASTRONAUT_FLOAT, ASTRONAUT_FLOAT_SECONDS)
+	bob.tween_property(_astronaut, "position:y", rest, ASTRONAUT_FLOAT_SECONDS)
 
 
 func _play() -> void:

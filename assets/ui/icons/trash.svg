@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- Clear, after the sign-in reference's CLEAR key: a white bin. -->
+  <rect x="12.5" y="3" width="7" height="4" rx="1.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+  <rect x="5" y="6.5" width="22" height="3.5" rx="1.5" fill="#ffffff"/>
+  <path d="M7.5 11.5 H24.5 L23.2 27 A2.5 2.5 0 0 1 20.7 29.5 H11.3 A2.5 2.5 0 0 1 8.8 27 Z" fill="#ffffff"/>
+  <path d="M12.5 15 V26 M16 15 V26 M19.5 15 V26"
+        stroke="#4a2a92" stroke-width="2" stroke-linecap="round"/>
+</svg>

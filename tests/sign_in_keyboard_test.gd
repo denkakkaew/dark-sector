@@ -5,9 +5,14 @@
 # page. A child at the kiosk has no other way to type: a missing letter, a shift
 # that silently stays on, or a switch that resets the caret is a name they
 # cannot enter — and on screen every one of those looks like a working keyboard.
+#
+# Tickets 7 and 8: ⌫ and CLEAR as big, labelled, distinguishable keys, CLEAR
+# behind a confirming second tap, and the reference's frame and astronaut — which
+# must decorate the keyboard without ever covering a key.
 extends GdUnitTestSuite
 
 const SIGN_IN := "res://scenes/SignIn.tscn"
+const KEYBOARD := "Layout/Column/KeyboardFrame/KeyboardInset/Keyboard"
 const SignInScript := preload("res://scripts/SignIn.gd")
 
 ## TIS 820-2538 (Kedmanee), written out independently of SignIn.gd: the QWERTY
@@ -47,12 +52,17 @@ func _field() -> LineEdit:
 
 
 func _control(node_name: String) -> Button:
-	return _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Controls/" + node_name)
+	return _screen.get_node(KEYBOARD + "/Controls/" + node_name)
+
+
+## ⌫, which ends the last row of keys and is rebuilt with it.
+func _backspace() -> Button:
+	return _screen.find_child("BackspaceKey", true, false)
 
 
 ## Presses the on-screen key showing `label`, through its real signal.
 func _tap(label: String) -> void:
-	for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
+	for row in _screen.get_node(KEYBOARD + "/Keys").get_children():
 		for key in row.get_children():
 			if (key as Button).text == label:
 				(key as Button).pressed.emit()
@@ -62,9 +72,10 @@ func _tap(label: String) -> void:
 
 func _key_labels() -> String:
 	var labels := ""
-	for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
+	for row in _screen.get_node(KEYBOARD + "/Keys").get_children():
 		for key in row.get_children():
-			labels += (key as Button).text
+			if key.name != "BackspaceKey":
+				labels += (key as Button).text
 	return labels
 
 
@@ -157,8 +168,9 @@ func test_every_key_and_control_has_a_glyph() -> void:
 		for layer in layout.values():
 			labels += _all(layer)
 	for label in [SignInScript.SHIFT_LABEL, SignInScript.SHIFT_LOCKED_LABEL,
-			SignInScript.BACKSPACE, SignInScript.LEFT, SignInScript.RIGHT,
-			SignInScript.SPACE_LABEL, SignInScript.CLEAR_LABEL, SignInScript.THAI_LABEL,
+			SignInScript.BACKSPACE_LABEL, SignInScript.LEFT, SignInScript.RIGHT,
+			SignInScript.SPACE_LABEL, SignInScript.CLEAR_LABEL, SignInScript.CLEAR_CONFIRM_LABEL,
+			SignInScript.THAI_LABEL,
 			SignInScript.BACK_TO_THAI_LABEL]:
 		labels += label
 	for i in labels.length():
@@ -220,7 +232,7 @@ func test_editing_keys_do_not_use_up_a_one_shot_shift() -> void:
 	_field().caret_column = 2
 	_screen.press_shift()
 	_control("LeftKey").pressed.emit()
-	_control("BackspaceKey").pressed.emit()
+	_backspace().pressed.emit()
 	assert_int(_screen.shift).is_equal(SignInScript.Shift.ONCE)
 
 
@@ -285,7 +297,7 @@ func test_typing_and_backspace_work_at_the_caret() -> void:
 	_tap("า")
 	assert_str(_field().text).is_equal("มาย")
 	assert_int(_field().caret_column).is_equal(2)
-	_control("BackspaceKey").pressed.emit()
+	_backspace().pressed.emit()
 	assert_str(_field().text).is_equal("มย")
 	assert_int(_field().caret_column).is_equal(1)
 
@@ -311,6 +323,7 @@ func test_space_never_leads_or_doubles_and_clear_empties() -> void:
 	_control("SpaceKey").pressed.emit()
 	assert_str(_field().text).is_equal("ก ")
 	_control("ClearKey").pressed.emit()
+	_control("ClearKey").pressed.emit()        # CLEAR takes a confirming second tap
 	assert_str(_field().text).is_equal("")
 	assert_int(_field().caret_column).is_equal(0)
 
@@ -327,6 +340,7 @@ func test_play_follows_whether_there_is_a_name() -> void:
 	_tap("ก")
 	assert_bool(play.disabled).is_false()
 	_control("ClearKey").pressed.emit()
+	_control("ClearKey").pressed.emit()
 	assert_bool(play.disabled).is_true()
 
 
@@ -335,20 +349,20 @@ func test_play_follows_whether_there_is_a_name() -> void:
 func test_keys_are_touch_sized_and_every_page_fits_the_column() -> void:
 	for mode in [SignInScript.Mode.THAI, SignInScript.Mode.ENGLISH, SignInScript.Mode.NUMBERS]:
 		_screen.set_mode(mode)
-		for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
+		for row in _screen.get_node(KEYBOARD + "/Keys").get_children():
 			assert_float((row as Control).get_combined_minimum_size().x).override_failure_message(
 				"a row on page %d is wider than the %dpx column" % [mode, COLUMN_WIDTH]
 			).is_less_equal(COLUMN_WIDTH)
 			for key in row.get_children():
 				assert_float((key as Control).get_combined_minimum_size().y).is_greater_equal(MIN_TOUCH_HEIGHT)
-		var controls: Control = _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Controls")
+		var controls: Control = _screen.get_node(KEYBOARD + "/Controls")
 		assert_float(controls.get_combined_minimum_size().x).is_less_equal(COLUMN_WIDTH)
 
 
 func test_the_keyboard_is_the_same_height_on_every_page_and_shift() -> void:
 	# Different heights would move the name field and PLAY every time a child
 	# touched shift or the language switch.
-	var keyboard: Control = _screen.get_node("Layout/Column/KeyboardFrame/Keyboard")
+	var keyboard: Control = _screen.get_node(KEYBOARD)
 	await get_tree().process_frame
 	var expected := keyboard.get_combined_minimum_size().y
 	var states := [
@@ -374,12 +388,12 @@ func test_the_keyboard_wears_the_sign_in_reference_look() -> void:
 	var frame: PanelContainer = _screen.get_node("Layout/Column/KeyboardFrame")
 	assert_str(String(frame.theme_type_variation)).is_equal("KeyboardFrame")
 	assert_object(frame.get_theme_stylebox("panel", "KeyboardFrame")).is_not_null()
-	for row in _screen.get_node("Layout/Column/KeyboardFrame/Keyboard/Keys").get_children():
+	for row in _screen.get_node(KEYBOARD + "/Keys").get_children():
 		for key in row.get_children():
 			assert_str(String((key as Button).theme_type_variation)).is_equal("KeyCap")
 	var looks := {"ShiftKey": "KeyToggle", "ThaiKey": "KeyToggle", "EnglishKey": "KeyToggle",
 		"NumbersKey": "KeyAccent", "SpaceKey": "KeyAccent", "ClearKey": "KeyClear",
-		"BackspaceKey": "KeyCap", "LeftKey": "KeyCap", "RightKey": "KeyCap"}
+		"LeftKey": "KeyCap", "RightKey": "KeyCap"}
 	for key_name in looks:
 		assert_str(String(_control(key_name).theme_type_variation)).override_failure_message(
 			"%s wears %s, not %s" % [key_name, _control(key_name).theme_type_variation, looks[key_name]]
@@ -397,3 +411,219 @@ func test_the_frame_keeps_one_size_on_every_page() -> void:
 		_screen.set_mode(mode)
 		await get_tree().process_frame
 		assert_vector(frame.get_combined_minimum_size()).is_equal_approx(expected, Vector2(0.5, 0.5))
+
+
+# --- ⌫ and CLEAR (ticket 7) ---
+
+func test_backspace_ends_the_last_row_on_every_page_two_keys_wide() -> void:
+	for mode in [SignInScript.Mode.THAI, SignInScript.Mode.ENGLISH, SignInScript.Mode.NUMBERS]:
+		_screen.set_mode(mode)
+		for shift_taps in [0, 1]:
+			if shift_taps:
+				_screen.press_shift()
+			var rows := _screen.get_node(KEYBOARD + "/Keys").get_children()
+			var last_row: Node = rows[rows.size() - 1]
+			var last_key: Button = last_row.get_child(last_row.get_child_count() - 1)
+			assert_str(String(last_key.name)).override_failure_message(
+				"the last row on page %d does not end in ⌫" % mode).is_equal("BackspaceKey")
+			assert_int(_screen.find_children("BackspaceKey", "", true, false).size()).is_equal(1)
+			assert_float(last_key.custom_minimum_size.x).is_greater(SignInScript.KEY_SIZE.x * 1.9)
+			assert_str(last_key.text).is_equal(SignInScript.BACKSPACE_LABEL)
+			assert_object(last_key.icon).is_not_null()
+
+
+func test_every_layouts_last_row_leaves_backspace_its_two_keys() -> void:
+	# ALPHABETICAL included: it is the one-word swap, so it has to fit too.
+	for layout in [SignInScript.KEDMANEE, SignInScript.ALPHABETICAL, SignInScript.ENGLISH]:
+		for layer in layout.values():
+			var last: String = layer[layer.size() - 1]
+			assert_float(last.length() + SignInScript.BACKSPACE_WIDTH).override_failure_message(
+				"the last row '%s' plus ⌫ is wider than %d keys" % [last, SignInScript.ROW_UNITS]
+			).is_less_equal(SignInScript.ROW_UNITS)
+	var pad: Array = SignInScript.NUMBERS["base"]
+	var last_pad: String = pad[pad.size() - 1]
+	assert_float(last_pad.length() * SignInScript.NUMBER_KEY_SCALE + SignInScript.BACKSPACE_WIDTH) \
+		.is_less_equal(SignInScript.ROW_UNITS)
+
+
+func test_backspace_and_clear_are_labelled_iconed_and_look_different() -> void:
+	var clear := _control("ClearKey")
+	assert_str(clear.text).is_equal(SignInScript.CLEAR_LABEL)
+	assert_object(clear.icon).is_not_null()
+	assert_object(_backspace().icon).is_not_null()
+	assert_object(clear.icon).is_not_same(_backspace().icon)
+	assert_str(String(clear.theme_type_variation)).is_not_equal(String(_backspace().theme_type_variation))
+	# Both are at least as big as a letter key.
+	for key: Button in [clear, _backspace()]:
+		assert_float(key.custom_minimum_size.x).is_greater_equal(SignInScript.KEY_SIZE.x * 1.9)
+		assert_float(key.get_combined_minimum_size().y).is_greater_equal(SignInScript.KEY_SIZE.y)
+
+
+func test_the_icons_are_svg_assets_that_load() -> void:
+	for path in ["res://assets/ui/icons/backspace.svg", "res://assets/ui/icons/trash.svg",
+			"res://assets/ui/icons/star_stud.svg"]:
+		assert_object(load(path) as Texture2D).override_failure_message("%s does not load" % path).is_not_null()
+
+
+func test_backspace_and_clear_are_dim_with_nothing_to_delete() -> void:
+	assert_bool(_backspace().disabled).is_true()
+	assert_bool(_control("ClearKey").disabled).is_true()
+	_tap("ก")
+	assert_bool(_backspace().disabled).is_false()
+	assert_bool(_control("ClearKey").disabled).is_false()
+	_backspace().pressed.emit()
+	assert_bool(_backspace().disabled).is_true()
+	# Still dim after the rows are rebuilt for another page.
+	_screen.set_mode(SignInScript.Mode.ENGLISH)
+	assert_bool(_backspace().disabled).is_true()
+
+
+func test_one_tap_on_clear_only_arms_it() -> void:
+	_tap("ก")
+	_tap("ข")
+	_control("ClearKey").pressed.emit()
+	assert_str(_field().text).override_failure_message("one tap on CLEAR wiped the name").is_equal("กข")
+	assert_bool(_screen.clear_armed()).is_true()
+	assert_str(String(_control("ClearKey").theme_type_variation)).is_equal("KeyDanger")
+	assert_str(_control("ClearKey").text).is_equal(SignInScript.CLEAR_CONFIRM_LABEL)
+	_control("ClearKey").pressed.emit()
+	assert_str(_field().text).is_equal("")
+	assert_bool(_screen.clear_armed()).is_false()
+	assert_str(String(_control("ClearKey").theme_type_variation)).is_equal("KeyClear")
+	assert_str(_control("ClearKey").text).is_equal(SignInScript.CLEAR_LABEL)
+
+
+func test_a_late_second_tap_arms_clear_again_instead_of_clearing() -> void:
+	_tap("ก")
+	_screen.press_clear()
+	_screen._clear_armed_at -= SignInScript.CLEAR_CONFIRM_SECONDS + 1.0
+	_screen.press_clear()
+	assert_str(_field().text).is_equal("ก")
+	assert_bool(_screen.clear_armed()).is_true()
+
+
+func test_clear_disarms_when_its_time_runs_out() -> void:
+	_tap("ก")
+	_screen.press_clear()
+	await get_tree().create_timer(SignInScript.CLEAR_CONFIRM_SECONDS + 0.3).timeout
+	assert_bool(_screen.clear_armed()).is_false()
+	assert_str(_control("ClearKey").text).is_equal(SignInScript.CLEAR_LABEL)
+
+
+func test_any_other_key_disarms_clear() -> void:
+	var others := {
+		"a letter": func() -> void: _tap("ข"),
+		"⌫": func() -> void: _backspace().pressed.emit(),
+		"◄": func() -> void: _control("LeftKey").pressed.emit(),
+		"space": func() -> void: _control("SpaceKey").pressed.emit(),
+		"shift": func() -> void: _control("ShiftKey").pressed.emit(),
+		"a page change": func() -> void: _control("NumbersKey").pressed.emit(),
+		"hardware typing": func() -> void: _field().text_changed.emit(_field().text),
+	}
+	for what: String in others:
+		_screen.set_mode(SignInScript.Mode.THAI)
+		_field().text = "กข"
+		_field().caret_column = 2
+		_screen._refresh_editing()
+		_screen.press_clear()
+		(others[what] as Callable).call()
+		assert_bool(_screen.clear_armed()).override_failure_message(
+			"CLEAR stayed armed after %s" % what).is_false()
+		_screen.press_clear()
+		assert_str(_field().text).override_failure_message(
+			"after %s, one more tap on CLEAR wiped the name" % what).is_not_empty()
+		_screen._clear_armed_at = -1.0
+
+
+func test_arming_clear_moves_nothing() -> void:
+	var keyboard: Control = _screen.get_node(KEYBOARD)
+	_tap("ก")
+	await get_tree().process_frame
+	var size := keyboard.get_combined_minimum_size()
+	var clear_width := _control("ClearKey").get_combined_minimum_size().x
+	_screen.press_clear()
+	await get_tree().process_frame
+	assert_vector(keyboard.get_combined_minimum_size()).is_equal_approx(size, Vector2(0.5, 0.5))
+	assert_float(_control("ClearKey").get_combined_minimum_size().x).is_equal_approx(clear_width, 0.5)
+
+
+# --- The frame and the astronaut (ticket 8) ---
+
+func test_the_frame_is_two_toned_and_studded() -> void:
+	var inset: PanelContainer = _screen.get_node("Layout/Column/KeyboardFrame/KeyboardInset")
+	assert_str(String(inset.theme_type_variation)).is_equal("KeyboardInset")
+	var theme: Theme = _screen.get_node("Layout/Column/KeyboardFrame").theme
+	assert_str(String(theme.get_type_variation_base(&"KeyboardInset"))).is_equal("PanelContainer")
+	var studs := _screen.get_node("Layout/Column/KeyboardFrame/Studs")
+	assert_int(studs.get_child_count()).is_equal(4)
+	assert_int((studs as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	for stud in studs.get_children():
+		assert_int((stud as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## Every key on screen, letters, ⌫ and controls.
+func _keys_on_screen() -> Array[Control]:
+	var keys: Array[Control] = []
+	for row in _screen.get_node(KEYBOARD + "/Keys").get_children():
+		for key in row.get_children():
+			keys.append(key)
+	for key in _screen.get_node(KEYBOARD + "/Controls").get_children():
+		keys.append(key)
+	return keys
+
+
+func test_the_decorations_never_cover_a_key() -> void:
+	# The astronaut and the studs overlap the frame; they must never overlap a key,
+	# on any page or shift layer, or "beside the keys" has become "on the keys".
+	_screen.size = Vector2(1152, 648)
+	var decorations: Array[Control] = [_screen.get_node("Astronaut")]
+	for stud in _screen.get_node("Layout/Column/KeyboardFrame/Studs").get_children():
+		decorations.append(stud)
+	var states := [
+		func() -> void: pass,
+		func() -> void: _screen.press_shift(),
+		func() -> void: _screen.set_mode(SignInScript.Mode.ENGLISH),
+		func() -> void: _screen.press_shift(),
+		func() -> void: _screen.set_mode(SignInScript.Mode.NUMBERS),
+	]
+	for change: Callable in states:
+		change.call()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for decoration in decorations:
+			var area := decoration.get_global_rect()
+			assert_bool(Rect2(Vector2.ZERO, _screen.size).encloses(area)).override_failure_message(
+				"%s is off screen at %s" % [decoration.name, area]).is_true()
+			for key in _keys_on_screen():
+				assert_bool(area.intersects(key.get_global_rect())).override_failure_message(
+					"%s covers the key '%s' (mode %d, shift %d)"
+					% [decoration.name, (key as Button).text, _screen.mode, _screen.shift]
+				).is_false()
+
+
+func test_the_astronaut_never_takes_a_touch() -> void:
+	assert_int((_screen.get_node("Astronaut") as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## Skipped — and reported as skipped — only until the generated art is first
+## dropped in; after that a missing or opaque astronaut is a failure.
+func test_the_astronaut_art_is_a_high_resolution_cut_out(
+		do_skip := not ResourceLoader.exists(SignInScript.ASTRONAUT_PATH),
+		skip_reason := "the astronaut art is not generated yet (tools/character_prompts.md)") -> void:
+	# Generated art (tools/character_prompts.md), prepared by tools/prepare_astronaut.gd.
+	assert_bool(ResourceLoader.exists(SignInScript.ASTRONAUT_PATH)).override_failure_message(
+		"no astronaut art yet at %s — generate it from tools/character_prompts.md"
+		% SignInScript.ASTRONAUT_PATH).is_true()
+	if not ResourceLoader.exists(SignInScript.ASTRONAUT_PATH):
+		return
+	var image := (load(SignInScript.ASTRONAUT_PATH) as Texture2D).get_image()
+	assert_int(image.get_height()).is_greater_equal(1024)
+	assert_bool(image.has_mipmaps()).is_true()
+	if image.is_compressed():
+		image.decompress()
+	var w := image.get_width() - 1
+	var h := image.get_height() - 1
+	for corner in [Vector2i(0, 0), Vector2i(w, 0), Vector2i(0, h), Vector2i(w, h)]:
+		assert_float(image.get_pixelv(corner).a).override_failure_message(
+			"the astronaut has an opaque corner: it kept its background").is_less(0.05)
+	assert_bool(_screen.get_node("Astronaut").visible).is_true()
