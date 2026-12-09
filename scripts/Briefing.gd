@@ -20,6 +20,9 @@ extends Control
 const COUNTDOWN_SECONDS := 5
 ## How long the armed ✕ waits for its second tap.
 const CLOSE_CONFIRM_SECONDS := 3.0
+## Numbers in the fact are picked out in this gold, as in the reference.
+const NUMBER_COLOR := Color(1, 0.84, 0.25)
+const STAR_ICON := preload("res://assets/ui/icons/star_stud.svg")
 
 ## The reveal schedule, in seconds from the screen opening, one block to tune.
 const HEADER_AT := 0.00
@@ -47,9 +50,12 @@ var exit_target := Callable()
 @onready var _close_hint: Label = $CloseHint
 @onready var _story_panel: PanelContainer = $Story
 @onready var _story: Label = $Story/Box/Text
-@onready var _callsign: Label = $Story/Box/Callsign
+@onready var _callsign: Control = $Story/Box/Callsign
+@onready var _callsign_name: Label = $Story/Box/Callsign/Name
+@onready var _story_tab: PanelContainer = $StoryTab
 @onready var _fact_panel: PanelContainer = $Fact
-@onready var _fact: Label = $Fact/Box/Text
+@onready var _fact: RichTextLabel = $Fact/Box/Text
+@onready var _fact_tab: PanelContainer = $FactTab
 @onready var _illustration: TextureRect = $Fact/Box/Illustration
 @onready var _guide: Control = $Guide
 @onready var _speech: PanelContainer = $Speech
@@ -61,6 +67,7 @@ var exit_target := Callable()
 @onready var _go_hint: Label = $Go/GoHint
 @onready var _goals_panel: PanelContainer = $Goals
 @onready var _goal_list: VBoxContainer = $Goals/Box/List
+@onready var _goal_tab: PanelContainer = $GoalTab
 @onready var _tip_panel: PanelContainer = $Tip
 @onready var _tip: Label = $Tip/Row/Text
 
@@ -87,15 +94,9 @@ func _ready() -> void:
 	_scene_title.text = entry["title"]
 	_story.text = entry["story"]
 	# Read, never drawn: see the header.
-	_fact.text = GameState.quiz_entry()["fact"]
+	_fact.text = highlight_numbers(GameState.quiz_entry()["fact"])
 	_tip.text = entry["tip"]
-	for objective in entry["objectives"]:
-		var row := Label.new()
-		row.text = "★  " + objective
-		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_theme_font_size_override("font_size", 17)
-		row.add_theme_color_override("font_color", Color(0.95, 0.92, 1))
-		_goal_list.add_child(row)
+	_fill_objectives(entry["objectives"])
 	if ResourceLoader.exists(entry["illustration"]):
 		_illustration.texture = load(entry["illustration"])
 	else:
@@ -103,13 +104,15 @@ func _ready() -> void:
 
 	if GameState.player_name.is_empty():
 		_callsign.hide()
+		$Story/Box/Rule.hide()
 	else:
-		_callsign.text = "ผู้พิทักษ์ %s" % GameState.player_name
+		_callsign_name.text = "ผู้พิทักษ์ %s" % GameState.player_name
 
 	_accent_wash.color = Color(accent, 0.05)
 	# Duplicated so the recolour cannot leak into anything else.
 	var disc: StyleBoxFlat = _number.get_theme_stylebox("normal").duplicate()
-	disc.bg_color = accent
+	disc.border_color = accent
+	disc.shadow_color = Color(accent, 0.45)
 	_number.add_theme_stylebox_override("normal", disc)
 
 	_ring.fraction = 1.0
@@ -120,6 +123,45 @@ func _ready() -> void:
 
 	_hide_for_reveal()
 	_reveal()
+
+
+## The fact as BBCode, every number in it gold: 400, 28,000, 1 ใน 6.
+static func highlight_numbers(fact: String) -> String:
+	var plain := fact.replace("[", "[lb]")
+	var numbers := RegEx.create_from_string("[0-9][0-9,.]*[0-9]|[0-9]")
+	return numbers.sub(plain, "[color=#%s]$0[/color]" % NUMBER_COLOR.to_html(false), true)
+
+
+## One row per objective, a gold star and the line, with a faint rule between.
+func _fill_objectives(objectives: Array) -> void:
+	var rule := StyleBoxLine.new()
+	rule.color = Color(0.7, 0.55, 1, 0.3)
+	rule.thickness = 1
+	for i in objectives.size():
+		if i > 0:
+			var line := HSeparator.new()
+			line.add_theme_stylebox_override("separator", rule)
+			line.add_theme_constant_override("separation", 6)
+			_goal_list.add_child(line)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var star := TextureRect.new()
+		star.texture = STAR_ICON
+		star.custom_minimum_size = Vector2(22, 22)
+		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var label := Label.new()
+		label.name = "Text"
+		label.text = objectives[i]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_font_size_override("font_size", 17)
+		label.add_theme_color_override("font_color", Color(0.96, 0.94, 1))
+		row.add_child(star)
+		row.add_child(label)
+		_goal_list.add_child(row)
 
 
 func _process(delta: float) -> void:
@@ -235,9 +277,9 @@ func _reveal() -> void:
 	# the schedule above reads as the timeline it is.
 	_reveal_tween = create_tween().set_parallel(true)
 	_fade_in([_badge, _header, _close_button], HEADER_AT)
-	_fade_in([_story_panel], STORY_AT)
-	_fade_in([_fact_panel], FACT_AT)
-	_fade_in([_goals_panel], GOALS_AT)
+	_fade_in([_story_panel, _story_tab], STORY_AT)
+	_fade_in([_fact_panel, _fact_tab], FACT_AT)
+	_fade_in([_goals_panel, _goal_tab], GOALS_AT)
 	_fade_in([_guide, _speech], GUIDE_AT)
 	_fade_in([_countdown_panel, _go], START_AT)
 	_fade_in([_tip_panel], TIP_AT)
@@ -275,8 +317,9 @@ func is_revealed() -> bool:
 
 func _revealed_nodes() -> Array[CanvasItem]:
 	var nodes: Array[CanvasItem] = [
-		_badge, _header, _close_button, _story_panel, _fact_panel, _goals_panel,
-		_guide, _speech, _countdown_panel, _go, _tip_panel,
+		_badge, _header, _close_button, _story_panel, _story_tab, _fact_panel,
+		_fact_tab, _goals_panel, _goal_tab, _guide, _speech, _countdown_panel, _go,
+		_tip_panel,
 	]
 	return nodes
 

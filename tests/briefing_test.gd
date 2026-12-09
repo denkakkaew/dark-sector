@@ -52,6 +52,11 @@ func _briefing(scene: int = 1, variant: int = 0) -> Control:
 	return screen
 
 
+func _objective_rows(screen: Control) -> Array:
+	return screen.get_node("Goals/Box/List").get_children() \
+		.filter(func(node: Node) -> bool: return node is HBoxContainer)
+
+
 func _authored(control: Control) -> Rect2:
 	return Rect2(
 		control.offset_left, control.offset_top,
@@ -67,12 +72,12 @@ func test_every_part_of_the_briefing_is_there() -> void:
 	assert_str(screen.get_node("Badge/Row/Words/Mission").text).contains("2")
 	assert_str(screen.get_node("Badge/Row/Words/SceneTitle").text).is_equal(entry["title"])
 	assert_str(screen.get_node("Story/Box/Text").text).is_equal(entry["story"])
-	assert_str(screen.get_node("Story/Box/Callsign").text).contains("ทดสอบ")
+	assert_str(screen.get_node("Story/Box/Callsign/Name").text).contains("ทดสอบ")
 	assert_str(screen.get_node("Tip/Row/Text").text).is_equal(entry["tip"])
-	var rows: Array = screen.get_node("Goals/Box/List").get_children()
+	var rows := _objective_rows(screen)
 	assert_int(rows.size()).is_equal(3)
 	for i in 3:
-		assert_str(rows[i].text).contains(entry["objectives"][i])
+		assert_str(rows[i].get_node("Text").text).is_equal(entry["objectives"][i])
 	for path in BLOCKS:
 		var node: CanvasItem = screen.get_node(path)
 		assert_bool(node.is_visible_in_tree()).override_failure_message(
@@ -84,7 +89,7 @@ func test_the_card_shows_the_fact_the_quiz_will_ask_about() -> void:
 	for scene in range(1, CampaignData.count() + 1):
 		var variant := CampaignData.quiz_count(scene) - 1
 		var screen := await _briefing(scene, variant)
-		assert_str(screen.get_node("Fact/Box/Text").text) \
+		assert_str(screen.get_node("Fact/Box/Text").get_parsed_text()) \
 			.is_equal(CampaignData.quiz(scene, variant)["fact"])
 		var picture: TextureRect = screen.get_node("Fact/Box/Illustration")
 		assert_object(picture.texture).is_not_null()
@@ -194,6 +199,35 @@ func test_the_blocks_sit_on_screen_without_overlapping() -> void:
 			"the guide covers %s" % path).is_false()
 
 
+func test_each_tab_sits_on_its_own_panels_top_edge() -> void:
+	# After the reference: a panel's heading is a tab across its top border, and
+	# it touches nothing but its own panel.
+	var screen := await _briefing()
+	var tabs := {"StoryTab": "Story", "FactTab": "Fact", "GoalTab": "Goals"}
+	for tab_path in tabs:
+		var tab: Rect2 = screen.get_node(tab_path).get_global_rect()
+		var panel: Rect2 = screen.get_node(tabs[tab_path]).get_global_rect()
+		assert_bool(tab.position.y < panel.position.y and tab.end.y > panel.position.y) \
+			.override_failure_message("%s does not sit on its panel's edge" % tab_path).is_true()
+		assert_bool(tab.position.x > panel.position.x and tab.end.x < panel.end.x) \
+			.override_failure_message("%s overhangs its panel" % tab_path).is_true()
+		for other in BLOCKS:
+			if other != tabs[tab_path]:
+				assert_bool(tab.intersects(screen.get_node(other).get_global_rect())) \
+					.override_failure_message("%s overlaps %s" % [tab_path, other]).is_false()
+		# The panel's content starts below the tab.
+		var first: Control = screen.get_node(tabs[tab_path] + "/Box").get_child(0)
+		assert_float(first.get_global_rect().position.y).is_greater_equal(tab.end.y)
+
+
+func test_the_facts_numbers_are_picked_out() -> void:
+	var marked: String = load("res://scripts/Briefing.gd").highlight_numbers(
+		"ราว 400 กม. ด้วยความเร็ว 28,000 กม./ชม. [x]")
+	assert_str(marked).contains("]400[/color]")
+	assert_str(marked).contains("]28,000[/color]")
+	assert_str(marked).contains("[lb]x]")
+
+
 func test_the_controls_are_big_enough_for_a_finger() -> void:
 	var screen := await _briefing()
 	for path in ["CloseButton", "Go/GoButton"]:
@@ -220,7 +254,8 @@ func test_no_scene_overflows_a_panel_with_any_of_its_facts() -> void:
 	for scene in range(1, CampaignData.count() + 1):
 		var screen := await _briefing(scene)
 		for variant in CampaignData.quiz_count(scene):
-			screen.get_node("Fact/Box/Text").text = CampaignData.quiz(scene, variant)["fact"]
+			screen.get_node("Fact/Box/Text").text = \
+				screen.highlight_numbers(CampaignData.quiz(scene, variant)["fact"])
 			await get_tree().process_frame
 			for path in PANELS:
 				var panel: Control = screen.get_node(path)

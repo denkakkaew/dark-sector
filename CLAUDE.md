@@ -57,6 +57,14 @@ When adding features, keep these three subsystems (sign-in, timer, ranking) as d
 - **Settings are per kiosk session, and the idle reset undoes them.** Volume is `Audio.set_volume_fraction(bus, 0–1)`, a fraction *of the tuned mix* in `default_bus_layout.tres` (read at startup): 1.0 is the mix, it can never go above it, 0 mutes the bus; mute-all is `Audio.set_muted()` on Master. Difficulty is `GameState.difficulty` (EASY/MEDIUM/HARD) and **nothing reads it yet** — the modes are a later ticket. `reset_campaign()` keeps both; `IdleWatch._reset()` calls `Audio.reset_to_defaults()` and sets MEDIUM, so no child finds the kiosk silent or on Hard. Staff-only settings are a separate, protected screen and deliberately not reachable from here.
 - **The mission briefing is one screen** (tracker tickets 9–12, after `planning/3. Mission Briefing (per scene) — story + space fact.png`), on `menu_theme.tres` and fixed canvas offsets:
   - **What it holds:** scene badge, header and a ✕ along the top. The story (blue `BriefPanel`) sits left and the DID YOU KNOW card (green `FactPanel`, the drawn fact plus the scene's `illustration`) right, with the destination photo between them. Along the bottom are the floating, waving astronaut (`TitleAstronaut.tscn`) with a speech bubble, the countdown ring (`CountdownRing.gd`), LET'S GO (`GoldPill`) and the three objectives (purple `GoalPanel`), then the tip bar.
+  - **Look, after the reference:**
+    - A thin glowing `ScreenFrame` runs round the whole screen.
+    - The heading sits in a `HeaderPanel` between two gold stars.
+    - Each panel's heading is a tab (`StoryTab`, `FactTab`, `GoalTab`) sitting across the panel's top border, with an icon: book, bulb, target. Panels carry 30 px of top padding, so content clears their tab; a test checks each tab sits on its own panel and touches nothing else.
+    - The fact is a `RichTextLabel` whose numbers `highlight_numbers()` turns gold.
+    - Objectives are star rows with faint rules between them. LET'S GO carries a rocket, the tip a warning sign, the callsign a shield, and the speech bubble a tail pointing at the guide.
+    - The countdown ring is dashed (`CountdownRing.segments`).
+    - Every icon is an SVG in `assets/ui/icons/` (never a font glyph; see the keyboard).
   - **Where the words live:** `objectives` (exactly three), `tip` and `illustration` are per-scene keys in `CampaignData`.
   - **Nothing is timed until LET'S GO.** Its first tap starts a `COUNTDOWN_SECONDS` (5) countdown into the quiz, with the `countdown` blip each second. A second tap goes at once. An abandoned screen is `IdleWatch`'s job.
   - **The ✕ needs two taps,** like the keyboard's CLEAR: the first arms it (`CloseArmed`, red, plus a hint) and stops the countdown; a second within `CLOSE_CONFIRM_SECONDS` resets the run and returns to the title, keeping the name.

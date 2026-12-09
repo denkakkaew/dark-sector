@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=47 format=3]
+[gd_resource type="Theme" load_steps=49 format=3]
 
 ; The menu's look, shared by the title, its settings panel and the space-facts
 ; screen, after the splash reference (planning/1. Title Splash screen.png):
@@ -21,7 +21,9 @@
 ;   BriefPanel / FactPanel / GoalPanel — the mission briefing's three panels,
 ;                after the briefing reference: blue (the story), green (DID YOU
 ;                KNOW?) and purple (YOUR OBJECTIVES), each with a matching
-;                BriefChip / FactChip / GoalChip heading.
+;                BriefChip / FactChip / GoalChip tab across its top border.
+;   HeaderPanel / ScreenFrame — the briefing's heading panel and the thin glowing
+;                frame around the whole screen.
 ;   BriefBadge / TipBar / SpeechBubble — the briefing's scene badge and header,
 ;                its tip strip, and the guide's speech bubble.
 ;   CloseButton / CloseArmed — the briefing's round ✕, and the same button red
@@ -599,57 +601,57 @@ corner_radius_bottom_left = 18
 
 [sub_resource type="StyleBoxFlat" id="brief_panel"]
 content_margin_left = 16.0
-content_margin_top = 12.0
+content_margin_top = 30.0
 content_margin_right = 16.0
 content_margin_bottom = 14.0
-bg_color = Color(0.04, 0.09, 0.25, 0.9)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.3, 0.6, 1, 1)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-shadow_color = Color(0.2, 0.5, 1, 0.3)
-shadow_size = 10
+bg_color = Color(0.035, 0.08, 0.24, 0.93)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.3, 0.62, 1, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0.2, 0.5, 1, 0.45)
+shadow_size = 14
 
 [sub_resource type="StyleBoxFlat" id="fact_panel"]
 content_margin_left = 16.0
-content_margin_top = 12.0
+content_margin_top = 30.0
 content_margin_right = 16.0
 content_margin_bottom = 14.0
-bg_color = Color(0.05, 0.16, 0.07, 0.92)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.47, 0.86, 0.26, 1)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-shadow_color = Color(0.35, 0.8, 0.2, 0.3)
-shadow_size = 10
+bg_color = Color(0.04, 0.15, 0.07, 0.93)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.5, 0.9, 0.25, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0.35, 0.85, 0.2, 0.45)
+shadow_size = 14
 
 [sub_resource type="StyleBoxFlat" id="goal_panel"]
 content_margin_left = 16.0
-content_margin_top = 12.0
+content_margin_top = 30.0
 content_margin_right = 16.0
-content_margin_bottom = 12.0
-bg_color = Color(0.1, 0.06, 0.24, 0.92)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.64, 0.45, 1, 1)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-shadow_color = Color(0.55, 0.35, 1, 0.3)
-shadow_size = 10
+content_margin_bottom = 14.0
+bg_color = Color(0.09, 0.05, 0.23, 0.93)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.66, 0.46, 1, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0.55, 0.35, 1, 0.45)
+shadow_size = 14
 
 [sub_resource type="StyleBoxFlat" id="brief_badge"]
 content_margin_left = 10.0
@@ -686,52 +688,61 @@ corner_radius_bottom_right = 40
 corner_radius_bottom_left = 40
 
 [sub_resource type="StyleBoxFlat" id="brief_chip"]
-content_margin_left = 14.0
-content_margin_top = 2.0
-content_margin_right = 14.0
-content_margin_bottom = 4.0
-bg_color = Color(0.16, 0.42, 0.92, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.55, 0.78, 1, 1)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 18.0
+content_margin_bottom = 5.0
+bg_color = Color(0.16, 0.45, 0.96, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.6, 0.82, 1, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.01, 0.02, 0.08, 0.6)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxFlat" id="fact_chip"]
-content_margin_left = 14.0
-content_margin_top = 2.0
-content_margin_right = 14.0
-content_margin_bottom = 4.0
-bg_color = Color(0.24, 0.6, 0.14, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.62, 0.92, 0.4, 1)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 18.0
+content_margin_bottom = 5.0
+bg_color = Color(0.27, 0.62, 0.14, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.7, 0.95, 0.45, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.01, 0.02, 0.08, 0.6)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxFlat" id="goal_chip"]
-content_margin_left = 14.0
-content_margin_top = 2.0
-content_margin_right = 14.0
-content_margin_bottom = 4.0
-bg_color = Color(0.42, 0.25, 0.78, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.74, 0.6, 1, 1)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 18.0
+content_margin_bottom = 5.0
+bg_color = Color(0.44, 0.26, 0.82, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.8, 0.66, 1, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.01, 0.02, 0.08, 0.6)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
 
 [sub_resource type="StyleBoxFlat" id="speech_bubble"]
 content_margin_left = 14.0
@@ -802,6 +813,38 @@ corner_radius_bottom_right = 40
 corner_radius_bottom_left = 40
 shadow_color = Color(0.02, 0.04, 0.14, 0.8)
 shadow_size = 2
+
+[sub_resource type="StyleBoxFlat" id="header_panel"]
+content_margin_left = 18.0
+content_margin_top = 2.0
+content_margin_right = 18.0
+content_margin_bottom = 6.0
+bg_color = Color(0.03, 0.07, 0.2, 0.93)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.62, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0.2, 0.5, 1, 0.4)
+shadow_size = 12
+
+[sub_resource type="StyleBoxFlat" id="screen_frame"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.62, 1, 0.55)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0.2, 0.5, 1, 0.18)
+shadow_size = 8
 
 [resource]
 GoldPill/base_type = &"Button"
@@ -925,6 +968,10 @@ FactChip/base_type = &"PanelContainer"
 FactChip/styles/panel = SubResource("fact_chip")
 GoalChip/base_type = &"PanelContainer"
 GoalChip/styles/panel = SubResource("goal_chip")
+HeaderPanel/base_type = &"PanelContainer"
+HeaderPanel/styles/panel = SubResource("header_panel")
+ScreenFrame/base_type = &"Panel"
+ScreenFrame/styles/panel = SubResource("screen_frame")
 SpeechBubble/base_type = &"PanelContainer"
 SpeechBubble/styles/panel = SubResource("speech_bubble")
 CloseButton/base_type = &"Button"

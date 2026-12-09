@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The defender's callsign on the mission briefing: a gold shield with a star. -->
+  <path d="M16 2.5 L28 6.5 V15 C28 22 22.8 27.3 16 29.5 C9.2 27.3 4 22 4 15 V6.5 Z" fill="#ffcf1f" stroke="#e8840c" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M16 9 L17.9 13.2 L22.4 13.6 L19 16.6 L20 21.1 L16 18.8 L12 21.1 L13 16.6 L9.6 13.6 L14.1 13.2 Z" fill="#ffffff"/>
+</svg>
