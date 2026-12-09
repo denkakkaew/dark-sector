@@ -1,10 +1,11 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/SignIn.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="3"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/star_stud.svg" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/TitleAstronaut.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/TitleAlien.tscn" id="6"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_field"]
 content_margin_left = 22.0
@@ -210,6 +211,20 @@ anchor_bottom = 1.0
 offset_top = -220.0
 offset_right = 145.0
 offset_bottom = -6.0
+
+; The green alien, the astronaut's mirror image in the other corner, as in the
+; reference: in the right margin and over the frame's lower-right corner, which
+; the shorter rows (and the controls) leave empty, right of ⌫. The title's
+; TitleAlien.tscn, so it floats and waves the same way; never takes a touch.
+[node name="Alien" parent="." instance=ExtResource("6")]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -145.0
+offset_top = -220.0
+offset_bottom = -6.0
+grow_horizontal = 0
 
 [node name="BackButton" type="Button" parent="."]
 offset_left = 24.0

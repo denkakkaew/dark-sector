@@ -596,10 +596,11 @@ func _keys_on_screen() -> Array[Control]:
 
 
 func test_the_decorations_never_cover_a_key() -> void:
-	# The astronaut and the studs overlap the frame; they must never overlap a key,
-	# on any page or shift layer, or "beside the keys" has become "on the keys".
+	# The astronaut, the alien and the studs overlap the frame; they must never
+	# overlap a key, on any page or shift layer, or "beside the keys" has become
+	# "on the keys".
 	_screen.size = Vector2(1152, 648)
-	var decorations: Array[Control] = [_screen.get_node("Astronaut")]
+	var decorations: Array[Control] = [_screen.get_node("Astronaut"), _screen.get_node("Alien")]
 	for stud in _screen.get_node(FRAME + "/Studs").get_children():
 		decorations.append(stud)
 	var states := [
@@ -624,24 +625,42 @@ func test_the_decorations_never_cover_a_key() -> void:
 				).is_false()
 
 
-func test_the_astronaut_never_takes_a_touch() -> void:
-	var astronaut := _screen.get_node("Astronaut") as Control
-	var controls: Array[Node] = [astronaut]
-	controls.append_array(astronaut.find_children("*", "Control", true, false))
-	for control: Control in controls:
-		assert_int(control.mouse_filter).override_failure_message(
-			"%s catches touches meant for the keys" % control.name).is_equal(Control.MOUSE_FILTER_IGNORE)
+## The two characters either side of the keys, and the title scene each one is.
+const CHARACTERS := {
+	"Astronaut": "res://scenes/TitleAstronaut.tscn",
+	"Alien": "res://scenes/TitleAlien.tscn",
+}
 
 
-func test_the_astronaut_waves_and_floats_as_on_the_title() -> void:
-	# The title's 3D astronaut (TitleAstronaut.tscn), not a still picture.
-	var astronaut := _screen.get_node("Astronaut")
-	assert_bool(astronaut.visible).is_true()
-	assert_str(astronaut.scene_file_path).is_equal("res://scenes/TitleAstronaut.tscn")
-	var player: AnimationPlayer = astronaut.player
-	assert_bool(player.is_playing()).is_true()
-	assert_str(String(player.current_animation)).is_equal("wave")
-	var before: Transform3D = astronaut.pivot.transform
-	astronaut._float(1.5)
-	assert_bool(astronaut.pivot.transform.is_equal_approx(before)).override_failure_message(
-		"the astronaut stands still").is_false()
+func test_the_characters_never_take_a_touch() -> void:
+	for name: String in CHARACTERS:
+		var character := _screen.get_node(name) as Control
+		var controls: Array[Node] = [character]
+		controls.append_array(character.find_children("*", "Control", true, false))
+		for control: Control in controls:
+			assert_int(control.mouse_filter).override_failure_message(
+				"%s's %s catches touches meant for the keys" % [name, control.name]
+			).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+func test_the_characters_wave_and_float_as_on_the_title() -> void:
+	# The title's 3D characters, not still pictures.
+	for name: String in CHARACTERS:
+		var character := _screen.get_node(name)
+		assert_bool(character.visible).is_true()
+		assert_str(character.scene_file_path).is_equal(CHARACTERS[name])
+		var player: AnimationPlayer = character.player
+		assert_bool(player.is_playing()).is_true()
+		assert_str(String(player.current_animation)).is_equal("wave")
+		var before: Transform3D = character.pivot.transform
+		character._float(1.5)
+		assert_bool(character.pivot.transform.is_equal_approx(before)).override_failure_message(
+			"the %s stands still" % name).is_false()
+
+
+func test_the_characters_stand_in_opposite_corners() -> void:
+	_screen.size = Vector2(1152, 648)
+	await get_tree().process_frame
+	var middle := _screen.size.x / 2.0
+	assert_float((_screen.get_node("Astronaut") as Control).get_global_rect().end.x).is_less(middle)
+	assert_float((_screen.get_node("Alien") as Control).get_global_rect().position.x).is_greater(middle)
