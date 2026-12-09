@@ -5,7 +5,8 @@ extends Node
 ## knowing what that is. Keeping the whole flow in one file is the point: the
 ## shape of a session — title → sign-in → (briefing → fact card → quiz → battle →
 ## cleared) ×4 → results — is readable here rather than scattered across buttons
-## and cards.
+## and cards. Off the title also hang the board (view-only) and the space-facts
+## browser, both of which only ever lead back to it.
 ##
 ## `GameState` holds *what* the run is; this holds *where* the player is.
 
@@ -16,11 +17,17 @@ const FACT_CARD := "res://scenes/FactCard.tscn"
 const QUIZ := "res://scenes/Quiz.tscn"
 const GAME := "res://scenes/Game.tscn"
 const RESULTS := "res://scenes/Results.tscn"
+const SPACE_FACTS := "res://scenes/SpaceFacts.tscn"
 
 ## True when Results was opened from the title rather than at the end of a run.
 ## The same screen serves both — a board is a board — but there is no run to
 ## highlight and nothing to play again, so it reads this and drops those parts.
 var ranking_only: bool = false
+
+## Which destination the space-facts browser opens on: whichever the title's
+## attract cycle was showing when it was tapped, so the screen continues what the
+## child was already looking at.
+var space_facts_start: int = 1
 
 ## Guards `finish_run()`. Scene changes are deferred, so a card's button is still
 ## live for a frame or two after it is pressed, and a second press would post the
@@ -102,6 +109,14 @@ func finish_run(won: bool) -> void:
 func show_ranking() -> void:
 	ranking_only = true
 	_go_to(RESULTS)
+
+
+## The title's LEARN SPACE FACTS: every fact the campaign teaches, browsable by
+## destination. Read-only — it never draws a quiz variant, so browsing cannot
+## change which fact the next run teaches.
+func show_space_facts(start_index: int = 1) -> void:
+	space_facts_start = clampi(start_index, 1, CampaignData.count())
+	_go_to(SPACE_FACTS)
 
 
 func _go_to(scene_path: String) -> void:

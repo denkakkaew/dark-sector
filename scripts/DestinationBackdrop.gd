@@ -55,6 +55,32 @@ func _ready() -> void:
 	create_tween().tween_property(_image, "modulate:a", image_alpha, fade_in)
 
 
+## Switch to another destination's still, cross-fading from the current one.
+## The briefing and fact card never need this — they show the scene being played,
+## read in `_ready()` — but the space-facts browser changes destination in place.
+func show_destination(index: int) -> void:
+	var path := IMAGE_PATH % index
+	if not ResourceLoader.exists(path):
+		if _image != null:
+			create_tween().tween_property(_image, "modulate:a", 0.0, 0.25)
+		return
+	var incoming := TextureRect.new()
+	incoming.set_anchors_preset(Control.PRESET_FULL_RECT)
+	incoming.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	incoming.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	incoming.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	incoming.texture = load(path)
+	incoming.modulate.a = 0.0
+	add_child(incoming)
+	var outgoing := _image
+	_image = incoming
+	var fade := create_tween().set_parallel(true)
+	fade.tween_property(incoming, "modulate:a", image_alpha, 0.35)
+	if outgoing != null:
+		fade.tween_property(outgoing, "modulate:a", 0.0, 0.35)
+		fade.chain().tween_callback(outgoing.queue_free)
+
+
 ## Jump to the fully-revealed state — what a tap during a screen's reveal asks
 ## for. Safe to call when there is no photograph.
 func settle() -> void:

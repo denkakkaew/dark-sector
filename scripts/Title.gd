@@ -1,13 +1,31 @@
 extends Control
-## Storyboard screen 1: the attract screen the kiosk idles on between players.
+## Storyboard screen 1: the attract screen the kiosk idles on between players,
+## and the main menu (client requirement 2).
 ##
-## Deliberately almost empty of logic. It is the one screen a passer-by sees
-## before deciding whether to touch anything, so it has exactly two ways out —
-## into a run, or into the board — and both are one press away.
+## Every button here has somewhere to go — no dead buttons:
+##   START     → straight into a run if someone is signed in, else sign-in
+##   SIGN IN   → the name screen, to set or change who is playing
+##   SETTINGS  → the sound/difficulty pop-up (not a screen change)
+##   LEARN     → the space-facts browser
+##   board     → the leaderboard, view-only
+## Still deliberately light on logic: each of those is one call into
+## `SceneRouter`, which owns where the session goes next.
 
-@onready var _start_button: Button = $Layout/Column/StartButton
-@onready var _ranking_button: Button = $Corner/RankingButton
+enum StartTarget { SIGN_IN, CAMPAIGN }
+
+const SIGN_IN_TEXT := "🧑‍🚀 ลงชื่อ / ใส่ชื่อ"
+## When someone is signed in the button says who — so a child walking up can
+## see they would be playing as somebody else, and change it.
+const SIGNED_IN_TEXT := "🧑‍🚀 %s · เปลี่ยนชื่อ"
+
+@onready var _start_button: Button = $Layout/Column/Menu/StartButton
+@onready var _sign_in_button: Button = $Layout/Column/Menu/SignInButton
+@onready var _settings_button: Button = $Layout/Column/Menu/SettingsButton
+@onready var _learn_button: Button = $Tiles/LearnButton
+@onready var _rank_button: Button = $Tiles/RankButton
 @onready var _logo: TextureRect = $Layout/Column/Lockup/Logo
+@onready var _attract: Control = $Attract
+@onready var _settings: Control = $SettingsPanel
 
 ## Guards the handoff: the router's scene change is deferred, so a button can be
 ## pressed again in the frames before this screen actually goes away.
@@ -16,11 +34,32 @@ var _leaving: bool = false
 
 func _ready() -> void:
 	_start_button.pressed.connect(_on_start_pressed)
-	_ranking_button.pressed.connect(_on_ranking_pressed)
-	# Focused so Enter and Space work too, which keeps the dev loop quick without
-	# a second code path.
-	_start_button.grab_focus()
+	_sign_in_button.pressed.connect(_on_sign_in_pressed)
+	_settings_button.pressed.connect(_on_settings_pressed)
+	_learn_button.pressed.connect(_on_learn_pressed)
+	_rank_button.pressed.connect(_on_rank_pressed)
+	_settings.closed.connect(_on_settings_closed)
+	_refresh_sign_in()
+	# Focused so Enter and Space work in development. Not in a release build: on
+	# a touch kiosk the focus ring would sit on START forever as a second,
+	# meaningless highlight. It still appears the moment someone uses a key.
+	if OS.is_debug_build():
+		_start_button.grab_focus()
 	_breathe_logo()
+
+
+## Where START goes. Its own function so the choice can be tested without
+## changing scene: a name already in `GameState` (the last player pressed Title
+## on the board, say) means the run can start at once; no name means asking.
+func start_target() -> StartTarget:
+	if GameState.player_name.strip_edges().is_empty():
+		return StartTarget.SIGN_IN
+	return StartTarget.CAMPAIGN
+
+
+func _refresh_sign_in() -> void:
+	var player := GameState.player_name.strip_edges()
+	_sign_in_button.text = SIGN_IN_TEXT if player.is_empty() else SIGNED_IN_TEXT % player
 
 
 ## A slow breath on the logo, so an idle kiosk doesn't look like a frozen one.
@@ -43,10 +82,38 @@ func _on_start_pressed() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	if start_target() == StartTarget.CAMPAIGN:
+		SceneRouter.start_campaign()
+	else:
+		SceneRouter.show_sign_in()
+
+
+func _on_sign_in_pressed() -> void:
+	if _leaving:
+		return
+	_leaving = true
 	SceneRouter.show_sign_in()
 
 
-func _on_ranking_pressed() -> void:
+func _on_settings_pressed() -> void:
+	if _leaving:
+		return
+	_settings.open()
+
+
+func _on_settings_closed() -> void:
+	if OS.is_debug_build():
+		_settings_button.grab_focus()
+
+
+func _on_learn_pressed() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	SceneRouter.show_space_facts(_attract.current_destination())
+
+
+func _on_rank_pressed() -> void:
 	if _leaving:
 		return
 	_leaving = true

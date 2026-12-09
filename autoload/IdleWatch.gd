@@ -82,12 +82,16 @@ func _on_title() -> bool:
 ##
 ## The name goes too. A kiosk that returns to the title still holding "MAYA"
 ## would hand her sign-in — and her place on the board — to whoever walks up
-## next, which is the one thing the sign-in screen exists to prevent.
+## next, which is the one thing the sign-in screen exists to prevent. So do the
+## settings panel's choices: the next child should not find the kiosk muted, or
+## on Hard, because the last one left it that way.
 func _reset() -> void:
 	_idle_time = 0.0
 	_layer.hide()
 	GameState.reset_campaign()
 	GameState.player_name = ""
+	GameState.difficulty = GameState.Difficulty.MEDIUM
+	Audio.reset_to_defaults()
 	SceneRouter.show_title()
 	reset_to_title.emit()
 

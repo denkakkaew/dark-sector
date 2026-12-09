@@ -47,6 +47,14 @@ var scene_index: int = 1
 ## about the fact the card taught.
 var quiz_variant: int = 0
 var player_name: String = ""
+
+enum Difficulty { EASY, MEDIUM, HARD }
+## Chosen in the title's settings panel. **Nothing reads this yet** — the modes'
+## actual effect on waves, speed and timing is a later ticket; the menu exists
+## now so the choice and its plumbing are in place when it lands. Like
+## `player_name` it belongs to the kiosk session, not the run, so
+## `reset_campaign()` leaves it alone and `IdleWatch` puts it back to MEDIUM.
+var difficulty: Difficulty = Difficulty.MEDIUM
 ## True between `start_scene()` and the scene or the run ending. Gates both timers.
 var scene_running: bool = false
 

@@ -1,7 +1,11 @@
 extends Node
 ## Dev-only screenshot rig for the 2D screens: boots any UI scene and writes a PNG.
 ##
-##   godot --path . res://tools/ShootScreen.tscn -- <res://scenes/X.tscn> <out.png> [WxH] [frames]
+##   godot --path . res://tools/ShootScreen.tscn -- <res://scenes/X.tscn> <out.png> [WxH] [frames] [Node:method]
+##
+## `Node:method[:int]` is called on the screen once it is up — `SettingsPanel:open`
+## photographs the title with its settings pop-up showing, `.:show_destination:3`
+## the space-facts screen on its third tab. `.` is the root.
 ##
 ## The battle has its own rig (tools/Shoot.tscn); this one is for the screens
 ## CLAUDE.md asks to be screenshotted after their text changes, because Thai's
@@ -34,7 +38,15 @@ func _ready() -> void:
 	viewport.size_2d_override_stretch = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
-	viewport.add_child(load(scene_path).instantiate())
+	var screen: Node = load(scene_path).instantiate()
+	viewport.add_child(screen)
+	if args.size() > 4:
+		await get_tree().process_frame
+		var call := args[4].split(":")
+		if call.size() > 2:
+			screen.get_node(call[0]).call(call[1], int(call[2]))
+		else:
+			screen.get_node(call[0]).call(call[1])
 
 	for i in frames:
 		await get_tree().process_frame

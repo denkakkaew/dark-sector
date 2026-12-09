@@ -67,6 +67,12 @@ func _ready() -> void:
 	_cycle()
 
 
+## The campaign scene whose still is on screen now (1 when there are none), so
+## a button on the title can carry on from what the child was looking at.
+func current_destination() -> int:
+	return _indices[_showing] if not _indices.is_empty() else 1
+
+
 func _load_destinations() -> void:
 	for index in range(1, CampaignData.count() + 1):
 		var path := IMAGE_PATH % index
