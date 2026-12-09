@@ -53,6 +53,34 @@ const REQUIRED_NODES: Dictionary = {
 		"Tip",
 		"Tip/Row/Text",
 	],
+	"res://scenes/Quiz.tscn": [
+		"AccentWash",
+		"Badge/Row/Number",
+		"Badge/Row/Words/Mission",
+		"Badge/Row/Words/SceneTitle",
+		"Energy",
+		"Speech/Label",
+		"Guide",
+		"Question/Box/Text",
+		"Question/Box/Row/Picture",
+		"Question/Box/Row/Picture/Mask/Illustration",
+		"Question/Box/Row/Answers",
+		"QuestionTab",
+		"Result",
+		"ResultTab",
+		"ResultTab/Row/Label",
+		"Result/Box/Title/Icon",
+		"Result/Box/Title/Label",
+		"Result/Box/Charge/Battery",
+		"Result/Box/Charge/Lines/Energy",
+		"Result/Box/Charge/Lines/Score",
+		"Result/Box/Answer",
+		"Result/Box/Rule",
+		"Result/Box/Lead",
+		"Result/Box/Fact",
+		"NextButton",
+		"NextHint",
+	],
 	"res://scenes/Title.tscn": [
 		"Attract",
 		"Layout/Column/Lockup/Logo",
@@ -93,6 +121,7 @@ const REQUIRED_NODES: Dictionary = {
 ## variant there would change which fact the next run teaches.
 const READING_SCREENS: PackedStringArray = [
 	"res://scripts/Briefing.gd",
+	"res://scripts/Quiz.gd",
 	"res://scripts/SpaceFacts.gd",
 ]
 

@@ -1,28 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/HUD.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/EdgePulse.gd" id="2"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_energy_bg"]
-bg_color = Color(0.04, 0.05, 0.09, 0.8)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.42, 0.56, 0.75, 0.9)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-; Recoloured at runtime by HUD.gd as energy drops, so this is only the full-bar
-; colour — the green end of the green-to-red ramp.
-[sub_resource type="StyleBoxFlat" id="StyleBox_energy_fill"]
-bg_color = Color(0.25, 0.92, 0.62, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
+[ext_resource type="PackedScene" path="res://scenes/EnergyMeter.tscn" id="3"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_card"]
 content_margin_left = 44.0
@@ -78,24 +58,12 @@ offset_right = -28.0
 offset_bottom = 56.0
 mouse_filter = 2
 
-[node name="EnergyGroup" type="HBoxContainer" parent="TopBar"]
-anchor_bottom = 1.0
-mouse_filter = 2
-theme_override_constants/separation = 12
-
-[node name="EnergyLabel" type="Label" parent="TopBar/EnergyGroup"]
-theme_override_font_sizes/font_size = 20
-theme_override_colors/font_color = Color(0.75, 0.85, 1, 1)
-text = "พลังงาน"
-vertical_alignment = 1
-
-[node name="EnergyBar" type="ProgressBar" parent="TopBar/EnergyGroup"]
-custom_minimum_size = Vector2(280, 22)
-size_flags_vertical = 4
-theme_override_styles/background = SubResource("StyleBox_energy_bg")
-theme_override_styles/fill = SubResource("StyleBox_energy_fill")
-value = 100.0
-show_percentage = false
+; The energy meter shared with the quiz (ticket 14), a little taller than the
+; bar, so it hangs a few pixels over the bar's edges.
+[node name="EnergyMeter" parent="TopBar" instance=ExtResource("3")]
+offset_top = -6.0
+offset_right = 300.0
+offset_bottom = 46.0
 
 [node name="CentreGroup" type="HBoxContainer" parent="TopBar"]
 anchor_left = 0.5

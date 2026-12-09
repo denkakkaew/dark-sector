@@ -21,10 +21,10 @@ extends Node
 ## briefing is a screen kids are *supposed* to sit still in front of and reading
 ## it is not idling.
 ##
-## Splitting the briefing in two did not change what this measures. The handoff
-## between the two screens is a button press, and a press is input, so the clock
-## still counts one screen's worth of stillness — and each of the two is a
-## shorter read than the single screen they replaced.
+## The briefing and the quiz's answer review both wait for a tap and never move
+## on by themselves (unless `Config`'s `timing` auto-advance settings are set),
+## so this is what takes an abandoned one home. Each is one screen's worth of
+## reading, and the tap that leaves it is input, which restarts the clock.
 const IDLE_SECONDS: float = 90.0
 ## How long the "still there?" card is up before the reset. Counted inside
 ## IDLE_SECONDS, not added to it.

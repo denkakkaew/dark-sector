@@ -34,11 +34,13 @@ func after_test() -> void:
 	GameState.scene_index = _saved_scene
 	GameState.quiz_variant = _saved_variant
 	GameState.player_name = _saved_name
+	Config.reset_to_defaults()
 
 
-## A briefing for `scene`, drawn on `variant`, revealed, with its own clock
-## stopped so the tests drive it, and kept from leaving the test runner.
-func _briefing(scene: int = 1, variant: int = 0) -> Control:
+## A briefing for `scene`, drawn on `variant`, revealed and past its minimum
+## read, with its own clock stopped so the tests drive it, and kept from leaving
+## the test runner. `read` false leaves it inside the minimum read.
+func _briefing(scene: int = 1, variant: int = 0, read: bool = true) -> Control:
 	GameState.scene_index = scene
 	GameState.quiz_variant = variant
 	var screen: Control = auto_free(load(BRIEFING).instantiate())
@@ -47,6 +49,8 @@ func _briefing(scene: int = 1, variant: int = 0) -> Control:
 	add_child(screen)
 	screen.set_process(false)
 	screen._settle()
+	if read:
+		screen._process(screen.min_read_seconds())
 	await get_tree().process_frame
 	await get_tree().process_frame
 	return screen
@@ -105,7 +109,7 @@ func test_nothing_is_timed_until_lets_go_is_tapped() -> void:
 	assert_bool(screen.is_counting()).is_false()
 	assert_array(left).is_empty()
 	assert_str(screen.get_node("Countdown/Box/Ring/Number").text) \
-		.is_equal(str(screen.COUNTDOWN_SECONDS))
+		.is_equal(str(screen.countdown_seconds()))
 
 
 func test_lets_go_counts_down_five_and_then_leaves_once() -> void:
@@ -115,11 +119,12 @@ func test_lets_go_counts_down_five_and_then_leaves_once() -> void:
 	var ring: CountdownRing = screen.get_node("Countdown/Box/Ring")
 	screen.press_go()
 	assert_bool(screen.is_counting()).is_true()
-	for second in screen.COUNTDOWN_SECONDS - 1:
+	assert_int(screen.countdown_seconds()).is_equal(5)
+	for second in screen.countdown_seconds() - 1:
 		screen._process(1.0)
 	assert_array(left).is_empty()
 	assert_str(screen.get_node("Countdown/Box/Ring/Number").text).is_equal("1")
-	assert_float(ring.fraction).is_equal_approx(1.0 / screen.COUNTDOWN_SECONDS, 0.001)
+	assert_float(ring.fraction).is_equal_approx(1.0 / screen.countdown_seconds(), 0.001)
 	screen._process(1.0)
 	assert_int(left.size()).is_equal(1)
 	screen._process(1.0)
@@ -134,6 +139,68 @@ func test_a_second_tap_on_lets_go_goes_at_once() -> void:
 	screen.press_go()
 	screen.press_go()
 	assert_int(left.size()).is_equal(1)
+
+
+func test_lets_go_waits_for_the_minimum_read() -> void:
+	# Ticket 18: a child tapping straight through must not skip the fact unseen,
+	# even after the reveal has been tapped away.
+	var screen := await _briefing(1, 0, false)
+	var left := []
+	screen.launch_target = func() -> void: left.append(1)
+	assert_float(screen.min_read_seconds()).is_equal(3.0)
+	assert_bool(screen.is_go_ready()).is_false()
+	assert_str(screen.get_node("Go/GoHint").text).is_equal("อ่านก่อนนะ…")
+	screen.press_go()
+	screen.press_go()
+	assert_bool(screen.is_counting()).is_false()
+	assert_array(left).is_empty()
+	screen._process(screen.min_read_seconds() - 0.5)
+	assert_bool(screen.is_go_ready()).is_false()
+	screen._process(0.6)
+	assert_bool(screen.is_go_ready()).is_true()
+	assert_str(screen.get_node("Go/GoHint").text).is_equal("แตะเพื่อเริ่ม")
+	screen.press_go()
+	assert_bool(screen.is_counting()).is_true()
+
+
+func test_the_reading_times_come_from_config() -> void:
+	Config.set_value("timing", "briefing_min_read_seconds", 6.0)
+	Config.set_value("timing", "briefing_countdown_seconds", 2)
+	var screen := await _briefing(1, 0, false)
+	var left := []
+	screen.launch_target = func() -> void: left.append(1)
+	screen._process(5.0)
+	screen.press_go()
+	assert_bool(screen.is_counting()).is_false()
+	screen._process(1.0)
+	screen.press_go()
+	assert_str(screen.get_node("Countdown/Box/Ring/Number").text).is_equal("2")
+	screen._process(1.0)
+	assert_array(left).is_empty()
+	screen._process(1.0)
+	assert_int(left.size()).is_equal(1)
+
+
+func test_a_zero_countdown_goes_straight_to_the_quiz() -> void:
+	Config.set_value("timing", "briefing_countdown_seconds", 0)
+	var screen := await _briefing()
+	var left := []
+	screen.launch_target = func() -> void: left.append(1)
+	screen.press_go()
+	assert_int(left.size()).is_equal(1)
+
+
+func test_auto_advance_is_off_unless_configured() -> void:
+	var screen := await _briefing()
+	screen._process(600.0)
+	assert_bool(screen.is_counting()).is_false()
+	Config.set_value("timing", "briefing_auto_advance_seconds", 20.0)
+	var timed := await _briefing()
+	timed._process(19.0)
+	assert_bool(timed.is_counting()).is_false()
+	timed._process(1.0)
+	assert_bool(timed.is_counting()).override_failure_message(
+		"the countdown should start by itself once the configured wait is over").is_true()
 
 
 func test_one_tap_on_close_only_arms_it() -> void:

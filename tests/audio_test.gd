@@ -25,9 +25,9 @@ const SOUNDS_IN_USE: PackedStringArray = [
 	"game_over",        # HUD._on_game_over
 	"scene_cleared",    # HUD._on_scene_cleared
 	"victory",          # HUD._on_scene_cleared, last scene
-	"quiz_correct",     # Quiz._on_answer_pressed
-	"quiz_wrong",       # Quiz._on_answer_pressed
-	"countdown",        # Quiz._run_countdown, Briefing.press_go/_process
+	"quiz_correct",     # Quiz.press_answer
+	"quiz_wrong",       # Quiz.press_answer
+	"countdown",        # Quiz.press_next/_process, Briefing.press_go/_process
 	"launch",           # Quiz._launch, Briefing._reveal
 	"ui_click",         # Audio._on_any_button_pressed, every button in the game
 	"ui_key",           # SignIn._on_key_pressed

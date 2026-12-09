@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=52 format=3]
+[gd_resource type="Theme" load_steps=59 format=3]
 
 ; The menu's look, shared by the title, its settings panel and the space-facts
 ; screen, after the splash reference (planning/1. Title Splash screen.png):
@@ -30,6 +30,12 @@
 ;                its tip strip, and the guide's speech bubble.
 ;   CloseButton / CloseArmed — the briefing's round ✕, and the same button red
 ;                while it waits for its confirming second tap.
+;   AnswerPill / AnswerRight / AnswerWrong — the quiz's answers: navy, then
+;                green for the right one and warm amber (never red: a child
+;                can't lose here) for a wrong pick. Room on the left for the
+;                letter disc the quiz draws inside each.
+;   ReviewPanel / ReviewChip — the quiz's result panel and its tab after a
+;                wrong answer, in the same amber. A right answer uses FactPanel.
 ;
 ; Every button has a focus ring as well as hover and pressed states — the client
 ; asks for visible focus feedback. The radii are larger than any button is tall
@@ -885,6 +891,131 @@ corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
 
+[sub_resource type="StyleBoxFlat" id="answer"]
+content_margin_left = 66.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.05, 0.1, 0.28, 0.96)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.6, 1, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+shadow_color = Color(0.02, 0.05, 0.16, 0.7)
+shadow_size = 4
+
+[sub_resource type="StyleBoxFlat" id="answer_hover"]
+content_margin_left = 66.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.09, 0.17, 0.42, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.55, 0.8, 1, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+shadow_color = Color(0.2, 0.5, 1, 0.45)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="answer_pressed"]
+content_margin_left = 66.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.04, 0.08, 0.22, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.55, 0.8, 1, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+
+[sub_resource type="StyleBoxFlat" id="answer_right"]
+content_margin_left = 66.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.12, 0.45, 0.1, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.62, 1, 0.38, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+shadow_color = Color(0.4, 1, 0.3, 0.55)
+shadow_size = 12
+
+[sub_resource type="StyleBoxFlat" id="answer_wrong"]
+content_margin_left = 66.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.42, 0.24, 0.04, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 0.72, 0.28, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+shadow_color = Color(1, 0.6, 0.2, 0.4)
+shadow_size = 8
+
+[sub_resource type="StyleBoxFlat" id="review_panel"]
+content_margin_left = 16.0
+content_margin_top = 30.0
+content_margin_right = 16.0
+content_margin_bottom = 14.0
+bg_color = Color(0.2, 0.11, 0.02, 0.93)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 0.72, 0.28, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(1, 0.6, 0.2, 0.4)
+shadow_size = 14
+
+[sub_resource type="StyleBoxFlat" id="review_chip"]
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 18.0
+content_margin_bottom = 5.0
+bg_color = Color(0.85, 0.47, 0.08, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.85, 0.5, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.01, 0.02, 0.08, 0.6)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
+
 [resource]
 GoldPill/base_type = &"Button"
 GoldPill/colors/font_color = Color(0.29, 0.13, 0.02, 1)
@@ -1041,3 +1172,46 @@ CloseArmed/styles/hover = SubResource("close_armed")
 CloseArmed/styles/pressed = SubResource("close_armed")
 CloseArmed/styles/hover_pressed = SubResource("close_armed")
 CloseArmed/styles/focus = SubResource("focus")
+AnswerPill/base_type = &"Button"
+AnswerPill/colors/font_color = Color(1, 1, 1, 1)
+AnswerPill/colors/font_hover_color = Color(1, 1, 1, 1)
+AnswerPill/colors/font_pressed_color = Color(1, 1, 1, 1)
+AnswerPill/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+AnswerPill/colors/font_focus_color = Color(1, 1, 1, 1)
+AnswerPill/colors/font_disabled_color = Color(1, 1, 1, 1)
+AnswerPill/styles/normal = SubResource("answer")
+AnswerPill/styles/hover = SubResource("answer_hover")
+AnswerPill/styles/pressed = SubResource("answer_pressed")
+AnswerPill/styles/hover_pressed = SubResource("answer_pressed")
+AnswerPill/styles/disabled = SubResource("answer")
+AnswerPill/styles/focus = SubResource("focus")
+AnswerRight/base_type = &"Button"
+AnswerRight/colors/font_color = Color(1, 1, 1, 1)
+AnswerRight/colors/font_hover_color = Color(1, 1, 1, 1)
+AnswerRight/colors/font_pressed_color = Color(1, 1, 1, 1)
+AnswerRight/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+AnswerRight/colors/font_focus_color = Color(1, 1, 1, 1)
+AnswerRight/colors/font_disabled_color = Color(1, 1, 1, 1)
+AnswerRight/styles/normal = SubResource("answer_right")
+AnswerRight/styles/hover = SubResource("answer_right")
+AnswerRight/styles/pressed = SubResource("answer_right")
+AnswerRight/styles/hover_pressed = SubResource("answer_right")
+AnswerRight/styles/disabled = SubResource("answer_right")
+AnswerRight/styles/focus = SubResource("focus")
+AnswerWrong/base_type = &"Button"
+AnswerWrong/colors/font_color = Color(1, 1, 1, 1)
+AnswerWrong/colors/font_hover_color = Color(1, 1, 1, 1)
+AnswerWrong/colors/font_pressed_color = Color(1, 1, 1, 1)
+AnswerWrong/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+AnswerWrong/colors/font_focus_color = Color(1, 1, 1, 1)
+AnswerWrong/colors/font_disabled_color = Color(1, 1, 1, 1)
+AnswerWrong/styles/normal = SubResource("answer_wrong")
+AnswerWrong/styles/hover = SubResource("answer_wrong")
+AnswerWrong/styles/pressed = SubResource("answer_wrong")
+AnswerWrong/styles/hover_pressed = SubResource("answer_wrong")
+AnswerWrong/styles/disabled = SubResource("answer_wrong")
+AnswerWrong/styles/focus = SubResource("focus")
+ReviewPanel/base_type = &"PanelContainer"
+ReviewPanel/styles/panel = SubResource("review_panel")
+ReviewChip/base_type = &"PanelContainer"
+ReviewChip/styles/panel = SubResource("review_chip")

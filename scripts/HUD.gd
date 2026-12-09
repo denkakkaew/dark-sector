@@ -9,16 +9,13 @@ extends Control
 const POPUP_RISE: float = 80.0
 const POPUP_TIME: float = 0.9
 const POPUP_COLOR := Color(1.0, 0.87, 0.35)
-## Bar fill colour at full energy and at empty — it reddens as the run gets
-## dangerous, so the player reads trouble without having to measure the bar.
-const ENERGY_FULL_COLOR := Color(0.25, 0.92, 0.62)
-const ENERGY_LOW_COLOR := Color(0.95, 0.24, 0.2)
 ## Clock colours: normal, and the warning it turns at TIMER_WARNING_SECONDS.
 const TIMER_COLOR := Color(0.8, 0.9, 1.0)
 const TIMER_WARNING_COLOR := Color(1.0, 0.62, 0.28)
 const TIMER_WARNING_SECONDS: float = 10.0
 
-@onready var _energy_bar: ProgressBar = $TopBar/EnergyGroup/EnergyBar
+## The meter shared with the quiz (ticket 14). Its colours live in EnergyMeter.gd.
+@onready var _energy_meter: EnergyMeter = $TopBar/EnergyMeter
 @onready var _scene_label: Label = $TopBar/CentreGroup/SceneLabel
 @onready var _timer_label: Label = $TopBar/CentreGroup/TimerLabel
 @onready var _score_label: Label = $TopBar/ScoreLabel
@@ -32,20 +29,12 @@ const TIMER_WARNING_SECONDS: float = 10.0
 @onready var _cleared_summary: Label = $SceneClearedPanel/Card/Layout/Summary
 @onready var _continue_button: Button = $SceneClearedPanel/Card/Layout/ContinueButton
 
-var _fill_style: StyleBoxFlat
-var _bar_tween: Tween
-
 
 func _ready() -> void:
 	# The game-over card has to stay clickable after it pauses the tree.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_game_over_panel.hide()
 	_cleared_panel.hide()
-
-	# Own copy of the fill box, so recolouring the bar doesn't leak into any
-	# other ProgressBar that shares the theme.
-	_fill_style = _energy_bar.get_theme_stylebox("fill").duplicate()
-	_energy_bar.add_theme_stylebox_override("fill", _fill_style)
 
 	GameState.score_changed.connect(_on_score_changed)
 	GameState.energy_changed.connect(_on_energy_changed)
@@ -57,7 +46,9 @@ func _ready() -> void:
 	_continue_button.pressed.connect(_on_continue_pressed)
 
 	_on_score_changed(GameState.score)
-	_on_energy_changed(GameState.energy, GameState.MAX_ENERGY)
+	# Straight to the value the quiz left, without a slide: the bar should open
+	# on the same percentage the quiz's meter ended on.
+	_energy_meter.show_energy(GameState.energy, GameState.MAX_ENERGY, false)
 	_on_scene_started(GameState.scene_index)
 
 
@@ -104,16 +95,8 @@ func _on_score_changed(score: int) -> void:
 
 
 func _on_energy_changed(energy: float, max_energy: float) -> void:
-	if _bar_tween != null and _bar_tween.is_valid():
-		_bar_tween.kill()
-	_energy_bar.max_value = max_energy
 	# Slide rather than snap, so a drain reads as a drain and not a redraw.
-	_bar_tween = create_tween()
-	_bar_tween.tween_property(_energy_bar, "value", energy, 0.25) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	var fraction := 0.0 if max_energy <= 0.0 else energy / max_energy
-	# Weighted toward red early: the last third of the bar is the dangerous part.
-	_fill_style.bg_color = ENERGY_LOW_COLOR.lerp(ENERGY_FULL_COLOR, sqrt(fraction))
+	_energy_meter.show_energy(energy, max_energy)
 
 
 func _on_damage_taken(_amount: float) -> void:
@@ -122,9 +105,7 @@ func _on_damage_taken(_amount: float) -> void:
 	# crossed the line — often while they are looking somewhere else entirely.
 	Audio.play("leak", 1.0)
 	_edge_pulse.pulse()
-	var flash := create_tween()
-	flash.tween_property(_energy_bar, "modulate", Color(1.8, 0.5, 0.45), 0.06)
-	flash.tween_property(_energy_bar, "modulate", Color.WHITE, 0.35)
+	_energy_meter.flash()
 
 
 func _on_scene_started(index: int) -> void:

@@ -15,9 +15,13 @@ extends Control
 ## that a tap skips, and the countdown starts only when LET'S GO is tapped: kids
 ## read at very different speeds. A second tap on LET'S GO goes at once. An
 ## abandoned screen is `IdleWatch`'s job, not this one's.
+##
+## LET'S GO stays inert for a minimum read (ticket 18), so a child tapping
+## through can't skip the fact unseen. That, the countdown's length and an
+## optional auto-advance are `Config`'s `timing` settings, not constants here.
 
-## Seconds from LET'S GO to the quiz. The one place to change it.
-const COUNTDOWN_SECONDS := 5
+## How LET'S GO looks while the child is still reading.
+const LOCKED_ALPHA := 0.5
 ## How long the armed ✕ waits for its second tap.
 const CLOSE_CONFIRM_SECONDS := 3.0
 ## Numbers in the fact are picked out in this gold, as in the reference.
@@ -89,6 +93,10 @@ var _close_wait := 0.0
 ## The router's scene change is deferred, so the screen can be asked to leave
 ## again in the frames before it goes. It leaves once.
 var _leaving := false
+## Seconds since the screen opened, for the minimum read.
+var _open_time := 0.0
+## True once the minimum read is over and LET'S GO answers a tap.
+var _go_ready := false
 
 
 func _ready() -> void:
@@ -128,12 +136,14 @@ func _ready() -> void:
 	_number.add_theme_stylebox_override("normal", disc)
 
 	_ring.fraction = 1.0
-	_count_number.text = str(COUNTDOWN_SECONDS)
+	_count_number.text = str(countdown_seconds())
 	_go_button.pressed.connect(press_go)
 	_close_button.pressed.connect(press_close)
 
 	_hide_for_reveal()
 	_reveal()
+	_go_ready = min_read_seconds() <= 0.0
+	_show_go_lock()
 
 
 ## The fact as BBCode, every number in it gold: 400, 28,000, 1 ใน 6.
@@ -214,7 +224,25 @@ func _fill_objectives(objectives: Array) -> void:
 		_goal_list.add_child(row)
 
 
+## Seconds from LET'S GO to the quiz (`Config`, `briefing_countdown_seconds`).
+func countdown_seconds() -> int:
+	return Config.get_int("timing", "briefing_countdown_seconds")
+
+
+## Seconds the screen is up before LET'S GO answers (`briefing_min_read_seconds`).
+func min_read_seconds() -> float:
+	return Config.get_float("timing", "briefing_min_read_seconds")
+
+
 func _process(delta: float) -> void:
+	_open_time += delta
+	if not _go_ready and _open_time >= min_read_seconds():
+		_go_ready = true
+		_show_go_lock()
+	var auto := Config.get_float("timing", "briefing_auto_advance_seconds")
+	if auto > 0.0 and _go_ready and _revealed and not is_counting() and not is_close_armed() \
+			and not _leaving and _open_time >= min_read_seconds() + auto:
+		press_go()
 	if _close_wait > 0.0:
 		_close_wait -= delta
 		if _close_wait <= 0.0:
@@ -223,7 +251,7 @@ func _process(delta: float) -> void:
 		return
 	var shown := ceili(_remaining)
 	_remaining -= delta
-	_ring.fraction = maxf(_remaining, 0.0) / COUNTDOWN_SECONDS
+	_ring.fraction = maxf(_remaining, 0.0) / maxi(countdown_seconds(), 1)
 	if _remaining <= 0.0:
 		_launch()
 		return
@@ -238,18 +266,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_settle()
 
 
-## LET'S GO. The first tap starts the countdown; a tap while it runs goes now.
+## LET'S GO. Inert until the minimum read is over; then the first tap starts
+## the countdown, and a tap while it runs goes now.
 func press_go() -> void:
 	if not _revealed:
 		_settle()
 		return
+	if not _go_ready:
+		return
 	_disarm_close()
-	if is_counting():
+	if is_counting() or countdown_seconds() <= 0:
 		_launch()
 		return
-	_remaining = float(COUNTDOWN_SECONDS)
+	_remaining = float(countdown_seconds())
 	_ring.fraction = 1.0
-	_count_number.text = str(COUNTDOWN_SECONDS)
+	_count_number.text = str(countdown_seconds())
 	_go_hint.text = "แตะอีกครั้งเพื่อไปเลย"
 	Audio.play("countdown")
 
@@ -278,11 +309,22 @@ func is_close_armed() -> bool:
 	return _close_wait > 0.0
 
 
+func is_go_ready() -> bool:
+	return _go_ready
+
+
+## LET'S GO faint and saying "read first" until the minimum read is over.
+func _show_go_lock() -> void:
+	_go_button.self_modulate.a = 1.0 if _go_ready else LOCKED_ALPHA
+	if not is_counting():
+		_go_hint.text = "แตะเพื่อเริ่ม" if _go_ready else "อ่านก่อนนะ…"
+
+
 func _stop_countdown() -> void:
 	_remaining = -1.0
 	_ring.fraction = 1.0
-	_count_number.text = str(COUNTDOWN_SECONDS)
-	_go_hint.text = "แตะเพื่อเริ่ม"
+	_count_number.text = str(countdown_seconds())
+	_show_go_lock()
 
 
 func _disarm_close() -> void:

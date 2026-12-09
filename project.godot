@@ -22,6 +22,9 @@ enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
 
 [autoload]
 
+; Tunable settings (timings), with a staff override in user://game.cfg. First,
+; so every other autoload and screen can read it.
+Config="*res://autoload/Config.gd"
 ; Cross-scene state (score, energy, quiz tally, run timer). Autoloaded so it
 ; survives the screen changes between briefing, quiz and battle.
 GameState="*res://autoload/GameState.gd"
