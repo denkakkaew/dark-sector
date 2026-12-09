@@ -9,113 +9,372 @@ extends Control
 ## `LineEdit` brings up nothing at all, so without these keys the kiosk cannot be
 ## signed into. The hardware keyboard keeps working alongside them for dev.
 ##
-## The Thai build types Thai, so the keyboard is Thai. Rows 1–4 are the Kedmanee
-## (เกษมณี) layout's unshifted rows in their real positions, so anyone who has
-## ever typed Thai finds the letters where their fingers expect them. Rows 5–6
-## are Kedmanee's *shifted* letters, laid out flat instead of behind a shift key:
-## a name like ณัฐ or สิทธิ์ needs them, and a shift key is one more thing for an
-## eight-year-old to get stuck behind. 67 keys is the whole of written Thai a
-## name can use — 42 consonants, every vowel, every tone mark.
-##
-## ฃ, ฅ and ฦ are deliberately absent: they are obsolete, appear in no modern
-## name, and each one costs a key that a vowel needs more.
+## Three pages (tracker tickets 4–6), switched from a control row under the keys:
+##   Thai     — the standard Kedmanee (เกษมณี, TIS 820-2538) layout, both layers,
+##              every key where a Thai typist's fingers expect it. Shift is
+##              one-shot (the next key only); a double tap locks it.
+##   English  — QWERTY; shift gives capitals, same rules.
+##   Numbers  — 0–9 and - . _ for names like "Team-3".
+## Every key types at the caret, not at the end, and ◄ ► move it; switching page
+## or language never touches the text or the caret. The field keeps focus the
+## whole time — no key ever takes it — so a hardware keyboard, a tap inside the
+## field and the on-screen keys can all be used in the same sitting.
+
+enum Mode { THAI, ENGLISH, NUMBERS }
+enum Shift { OFF, ONCE, LOCKED }
+
+## Kedmanee, row by row in QWERTY order (` 1 2 … = / q … \ / a … ' / z … /), each
+## row a string of single characters: base layer, then shift layer. Exact, digits
+## and punctuation included, so it can be checked against any Thai keyboard —
+## tests/sign_in_keyboard_test.gd holds an independent copy of the standard.
+const KEDMANEE := {
+	"base": [
+		"_ๅ/-ภถุึคตจขช",
+		"ๆไำพะัีรนยบลฃ",
+		"ฟหกดเ้่าสวง",
+		"ผปแอิืทมใฝ",
+	],
+	"shift": [
+		"%+๑๒๓๔ู฿๕๖๗๘๙",
+		"๐\"ฎฑธํ๊ณฯญฐ,ฅ",
+		"ฤฆฏโฌ็๋ษศซ.",
+		"()ฉฮฺ์?ฒฬฦ",
+	],
+}
+
+## The same 94 characters in the order Thai children learn them: all 44
+## consonants (ก ไก่, ข ไข่, …) on the base layer, the vowels, tone marks, Thai
+## digits and punctuation behind shift.
 ##
 ## NOTE: Kedmanee is a *touch-typing* layout — its order is by letter frequency,
-## not by the ก ข ค ง alphabet a Thai child recites. A kid hunting for ม has to
-## scan all 67. If the kiosk shows that, swap KEY_ROWS for ALPHABETICAL_ROWS
-## below; nothing else has to change.
-const KEY_ROWS: Array[String] = [
-	"ๅภถุึคตจขช",
-	"ๆไำพะัีรนยบล",
-	"ฟหกดเ้่าสวง",
-	"ผปแอิืทมใฝ",
-	"ูฤฆฏโฌ็๋ษศซฎฑ",
-	"ธํ๊ณญฐฉฮ์ฒฬ",
-]
+## not by the ก ข ค alphabet a child recites. If kiosk observation shows kids
+## hunting for letters, point THAI below at this one; nothing else changes.
+const ALPHABETICAL := {
+	"base": [
+		"กขฃคฅฆงจฉชซ",
+		"ฌญฎฏฐฑฒณดตถ",
+		"ทธนบปผฝพฟภม",
+		"ยรลวศษสหฬอฮ",
+	],
+	"shift": [
+		"ะัาำิีึืฺุูเแ",
+		"โใไๅๆ่้๊๋็์ํฯ",
+		"ฤฦ๐๑๒๓๔๕๖๗๘๙",
+		"_/-%+฿\",.()?",
+	],
+}
 
-## The same 67 keys in the order Thai children learn them (ก ไก่, ข ไข่, …), with
-## the vowels and tone marks gathered after the consonants. Unused; here so the
-## swap described above is a one-word edit at the kiosk rather than a re-typing
-## of the whole Thai alphabet under time pressure.
-const ALPHABETICAL_ROWS: Array[String] = [
-	"กขคฆงจฉชซฌญฎ",
-	"ฏฐฑฒณดตถทธนบ",
-	"ปผฝพฟภมยรลวศ",
-	"ษสหฬอฮฤๅ",
-	"ะัาำิีึืุู",
-	"เแโใไ่้๊๋็์ํๆ",
-]
+## The Thai layout the keyboard shows. The one-word swap described above.
+const THAI := KEDMANEE
 
-## Wider and shorter than the Latin build's keys: six rows of up to thirteen have
-## to fit the same 1152×648 screen that held three rows of ten.
-const KEY_SIZE := Vector2(66, 46)
+const ENGLISH := {
+	"base": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+	"shift": ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"],
+}
+
+## A phone-style pad, with the three symbols a name or team tag might carry.
+const NUMBERS := {
+	"base": ["123-", "456.", "789_", "0"],
+}
+## Pad keys are wider: four of them fill a row's worth of a letter page.
+const NUMBER_KEY_SCALE: float = 1.8
+
+## 13 keys and the gaps between them fit the 972px between the layout margins.
+const KEY_SIZE := Vector2(66, 54)
+## The control row is a little taller: its keys are the menu's pills, and a gold
+## one (shift on, the active language) carries thicker padding than a blue one.
+## Tall enough for both, so lighting a key never nudges the screen above it.
+const CONTROL_HEIGHT: float = 70.0
+const KEY_GAP: int = 6
+## Two taps on shift closer together than this lock it.
+const DOUBLE_TAP_SECONDS: float = 0.4
+
+const SHIFT_LABEL := "⇧"
+const SHIFT_LOCKED_LABEL := "⇪"
 const BACKSPACE := "⌫"
+const LEFT := "◄"
+const RIGHT := "►"
+const SPACE_LABEL := "เว้นวรรค"
+const CLEAR_LABEL := "ล้าง"
+const NUMBERS_LABEL := "123"
+const THAI_LABEL := "ไทย"
+const ENGLISH_LABEL := "EN"
+## On the number page, the key back to letters names the language it returns to.
+const BACK_TO_THAI_LABEL := "กขค"
+const BACK_TO_ENGLISH_LABEL := "ABC"
 
 @onready var _name_field: LineEdit = $Layout/Column/FieldBox/NameField
 @onready var _play_button: Button = $Layout/Column/PlayButton
-@onready var _keyboard: VBoxContainer = $Layout/Column/Keyboard
+@onready var _keys: VBoxContainer = $Layout/Column/Keyboard/Keys
+@onready var _controls: HBoxContainer = $Layout/Column/Keyboard/Controls
 @onready var _back_button: Button = $BackButton
+
+var mode: Mode = Mode.THAI
+var shift: Shift = Shift.OFF
+## The letters page the number page returns to.
+var _last_letters: Mode = Mode.THAI
+var _shift_tapped_at: float = -10.0
+## Mode and row lengths of the keys on screen: when the next layer has the same
+## shape, the keys are relabelled in place instead of rebuilt.
+var _built_shape: String = ""
+
+var _shift_key: Button
+var _numbers_key: Button
+var _thai_key: Button
+var _english_key: Button
 
 var _leaving: bool = false
 
 
 func _ready() -> void:
 	_name_field.max_length = Leaderboard.NAME_LIMIT
-	# No case-folding here, unlike the Latin build: Thai has no upper and lower
-	# case, so there is nothing to normalise and `to_upper()` would only shout at
-	# whatever Latin a player mixed in.
+	# No case-folding here: Thai has no upper and lower case, and the English
+	# page's shift key is how a player chooses capitals.
 	_name_field.text = GameState.player_name
 	_name_field.caret_column = _name_field.text.length()
 	_name_field.text_changed.connect(_on_name_changed)
 	_name_field.text_submitted.connect(func(_t: String) -> void: _play())
 	_name_field.grab_focus()
 
-	_build_keyboard()
+	_build_controls()
+	_show_layer()
 	_play_button.pressed.connect(_play)
 	_back_button.pressed.connect(_on_back_pressed)
 	_refresh_play_button()
 
 
-func _build_keyboard() -> void:
-	for row_index in KEY_ROWS.size():
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 6)
-		_keyboard.add_child(row)
-		for letter in KEY_ROWS[row_index]:
-			row.add_child(_make_key(letter))
-		# Backspace shares the short bottom row, where there is space for it and
-		# where a thumb already is after typing.
-		if row_index == KEY_ROWS.size() - 1:
-			row.add_child(_make_key(BACKSPACE, 1.6))
+# --- Public: the keyboard's actions, also used by tests and tools/ShootScreen ---
+
+func set_mode(new_mode: Mode) -> void:
+	if new_mode != Mode.NUMBERS:
+		_last_letters = new_mode
+	mode = new_mode
+	# A shift carried from one language into another would type a surprise.
+	shift = Shift.OFF
+	_show_layer()
 
 
-func _make_key(label: String, width_scale: float = 1.0) -> Button:
+func press_shift() -> void:
+	if mode == Mode.NUMBERS:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	match shift:
+		Shift.OFF:
+			shift = Shift.ONCE
+			_shift_tapped_at = now
+		Shift.ONCE:
+			shift = Shift.LOCKED if now - _shift_tapped_at <= DOUBLE_TAP_SECONDS else Shift.OFF
+		Shift.LOCKED:
+			shift = Shift.OFF
+	_show_layer()
+
+
+## Types one character at the caret, as a character key does.
+func type_key(character: String) -> void:
+	_insert(character)
+	# One-shot shift is spent by a character, and only by a character: moving the
+	# caret or deleting does not use it up.
+	if shift == Shift.ONCE:
+		shift = Shift.OFF
+		_show_layer()
+
+
+func type_space() -> void:
+	var text := _name_field.text
+	var caret := _name_field.caret_column
+	# Never a leading space or two in a row: the board would show them as a gap
+	# that looks like a missing letter.
+	if caret == 0 or text[caret - 1] == " " or (caret < text.length() and text[caret] == " "):
+		return
+	_insert(" ")
+
+
+func backspace() -> void:
+	var caret := _name_field.caret_column
+	if caret == 0:
+		return
+	# One code point, as a Thai keyboard deletes: a tone mark goes before its letter.
+	var text := _name_field.text
+	_set_text(text.substr(0, caret - 1) + text.substr(caret), caret - 1)
+
+
+func clear() -> void:
+	_set_text("", 0)
+
+
+## Moves the caret one whole character — a letter with its vowel and tone marks —
+## so it can never stop between ก and the ่ written over it.
+func move_caret(step: int) -> void:
+	var caret := _name_field.caret_column
+	var stops := _caret_stops(_name_field.text)
+	if step < 0:
+		for i in range(stops.size() - 1, -1, -1):
+			if stops[i] < caret:
+				_name_field.caret_column = stops[i]
+				return
+	else:
+		for stop in stops:
+			if stop > caret:
+				_name_field.caret_column = stop
+				return
+
+
+## The rows the keys show right now.
+func current_rows() -> Array:
+	var layout: Dictionary = _layout()
+	if shift != Shift.OFF and layout.has("shift"):
+		return layout["shift"]
+	return layout["base"]
+
+
+# --- Building ---
+
+func _layout() -> Dictionary:
+	match mode:
+		Mode.ENGLISH:
+			return ENGLISH
+		Mode.NUMBERS:
+			return NUMBERS
+	return THAI
+
+
+func _build_controls() -> void:
+	_shift_key = _make_control("ShiftKey", SHIFT_LABEL, 1.3, press_shift, true)
+	# The arrow glyphs are drawn small for their size; this is the key a child
+	# has to notice is lit.
+	_shift_key.add_theme_font_size_override("font_size", 28)
+	_numbers_key = _make_control("NumbersKey", NUMBERS_LABEL, 1.3, _on_numbers_pressed)
+	_thai_key = _make_control("ThaiKey", THAI_LABEL, 1.1, set_mode.bind(Mode.THAI), true)
+	_english_key = _make_control("EnglishKey", ENGLISH_LABEL, 1.1, set_mode.bind(Mode.ENGLISH), true)
+	_make_control("SpaceKey", SPACE_LABEL, 2.6, type_space)
+	_make_control("LeftKey", LEFT, 1.0, move_caret.bind(-1))
+	_make_control("RightKey", RIGHT, 1.0, move_caret.bind(1))
+	_make_control("ClearKey", CLEAR_LABEL, 1.3, clear)
+	_make_control("BackspaceKey", BACKSPACE, 1.3, backspace)
+
+
+func _make_control(node_name: String, label: String, width_scale: float,
+		action: Callable, toggle: bool = false) -> Button:
+	var key := _new_key(label, width_scale)
+	key.name = node_name
+	key.custom_minimum_size.y = CONTROL_HEIGHT
+	key.add_theme_font_size_override("font_size", 22)
+	# Toggles are the shared ChoicePill — blue, gold while on — so shift and the
+	# active language are obvious at a glance. The rest are the menu's blue pill.
+	key.theme_type_variation = &"ChoicePill" if toggle else &"MenuPill"
+	key.toggle_mode = toggle
+	key.pressed.connect(func() -> void:
+		Audio.play("ui_key", -6.0, 0.05)
+		action.call()
+		# A toggle flips itself on press; put it back to what the state says.
+		_refresh_controls())
+	_controls.add_child(key)
+	return key
+
+
+func _new_key(label: String, width_scale: float) -> Button:
 	var key := Button.new()
 	key.text = label
-	key.custom_minimum_size = Vector2(KEY_SIZE.x * width_scale, KEY_SIZE.y)
-	# A lone Thai vowel or tone mark draws on a dotted circle (◌ั, ◌์) — HarfBuzz
-	# inserts it and the font carries U+25CC — so a key is never a floating
-	# accent with nothing under it. That pairing needs the room 24px leaves it.
-	key.add_theme_font_size_override("font_size", 24)
+	key.custom_minimum_size = Vector2(
+		KEY_SIZE.x * width_scale + KEY_GAP * (width_scale - 1.0), KEY_SIZE.y)
 	# Never take focus: the field has to keep the caret so a hardware keyboard
 	# and the on-screen one can be used in the same sitting.
 	key.focus_mode = Control.FOCUS_NONE
 	# Out of the automatic button click and onto a quieter, shorter one. A name
 	# is thirty taps; at the volume of a menu button that is a drum solo.
 	key.add_to_group(Audio.NO_CLICK_GROUP)
-	key.pressed.connect(_on_key_pressed.bind(label))
 	return key
 
 
-func _on_key_pressed(label: String) -> void:
-	Audio.play("ui_key", -6.0, 0.05)
-	if label == BACKSPACE:
-		_name_field.text = _name_field.text.substr(0, maxi(0, _name_field.text.length() - 1))
-	elif _name_field.text.length() < Leaderboard.NAME_LIMIT:
-		_name_field.text += label
-	_name_field.caret_column = _name_field.text.length()
+## Puts the current layer on the keys: relabelled in place when the shape is the
+## same (shift on Kedmanee or English), rebuilt when it is not.
+func _show_layer() -> void:
+	var rows := current_rows()
+	var shape := "%d:" % mode
+	for row in rows:
+		shape += "%d," % (row as String).length()
+	if shape == _built_shape:
+		for r in rows.size():
+			var row_node := _keys.get_child(r)
+			var row: String = rows[r]
+			for k in row.length():
+				(row_node.get_child(k) as Button).text = row[k]
+	else:
+		_rebuild_keys(rows)
+		_built_shape = shape
+	_refresh_controls()
+
+
+func _rebuild_keys(rows: Array) -> void:
+	for old in _keys.get_children():
+		_keys.remove_child(old)
+		old.queue_free()
+	var scale := NUMBER_KEY_SCALE if mode == Mode.NUMBERS else 1.0
+	for row in rows:
+		var row_node := HBoxContainer.new()
+		row_node.alignment = BoxContainer.ALIGNMENT_CENTER
+		row_node.add_theme_constant_override("separation", KEY_GAP)
+		_keys.add_child(row_node)
+		for character in (row as String):
+			var key := _new_key(character, scale)
+			# A lone Thai vowel or tone mark draws on a dotted circle (◌ั, ◌์) —
+			# HarfBuzz inserts it and the font carries U+25CC — so a key is never
+			# a floating accent with nothing under it. That needs the room 24px
+			# leaves it.
+			key.add_theme_font_size_override("font_size", 24)
+			# Reads the key's label when pressed, so a relabelled key types its
+			# new character without being reconnected.
+			key.pressed.connect(func() -> void:
+				Audio.play("ui_key", -6.0, 0.05)
+				type_key(key.text))
+			row_node.add_child(key)
+
+
+func _refresh_controls() -> void:
+	var letters := mode != Mode.NUMBERS
+	_shift_key.disabled = not letters
+	_shift_key.set_pressed_no_signal(shift != Shift.OFF)
+	_shift_key.text = SHIFT_LOCKED_LABEL if shift == Shift.LOCKED else SHIFT_LABEL
+	if letters:
+		_numbers_key.text = NUMBERS_LABEL
+	else:
+		_numbers_key.text = BACK_TO_THAI_LABEL if _last_letters == Mode.THAI else BACK_TO_ENGLISH_LABEL
+	# On the number page the language it will return to stays lit.
+	_thai_key.set_pressed_no_signal(_last_letters == Mode.THAI)
+	_english_key.set_pressed_no_signal(_last_letters == Mode.ENGLISH)
+
+
+func _on_numbers_pressed() -> void:
+	set_mode(_last_letters if mode == Mode.NUMBERS else Mode.NUMBERS)
+
+
+# --- Editing ---
+
+func _insert(characters: String) -> void:
+	var text := _name_field.text
+	if text.length() + characters.length() > Leaderboard.NAME_LIMIT:
+		return
+	var caret := _name_field.caret_column
+	_set_text(text.substr(0, caret) + characters + text.substr(caret), caret + characters.length())
+
+
+func _set_text(text: String, caret: int) -> void:
+	_name_field.text = text
+	_name_field.caret_column = caret
 	_refresh_play_button()
+
+
+## Every caret position that is not inside a cluster: 0, then the end of each
+## grapheme (a base letter and the marks stacked on it).
+func _caret_stops(text: String) -> PackedInt32Array:
+	var stops := PackedInt32Array([0])
+	var breaks := TextServerManager.get_primary_interface().string_get_character_breaks(text)
+	for b in breaks:
+		if b > stops[stops.size() - 1]:
+			stops.append(b)
+	if stops[stops.size() - 1] != text.length():
+		stops.append(text.length())
+	return stops
 
 
 func _on_name_changed(_text: String) -> void:

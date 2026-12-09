@@ -1,28 +1,49 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/Title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
 [ext_resource type="Script" path="res://scripts/AttractBackdrop.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo/dark_sector_logo.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo/logo_ribbon.png" id="5"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/SettingsPanel.tscn" id="7"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBox_start"]
-content_margin_left = 40.0
-content_margin_top = 18.0
-content_margin_right = 40.0
-content_margin_bottom = 18.0
-bg_color = Color(0.09, 0.14, 0.24, 0.95)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.35, 0.68, 1, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+; The Shade below: darkest behind the logo and the menu, nothing by the edges.
+[sub_resource type="Gradient" id="Gradient_shade"]
+offsets = PackedFloat32Array(0, 0.45, 0.8)
+colors = PackedColorArray(0.01, 0.015, 0.04, 0.42, 0.01, 0.015, 0.04, 0.3, 0.01, 0.015, 0.04, 0)
 
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_shade"]
+gradient = SubResource("Gradient_shade")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+; The CornerShade below: under the destination caption, which is drawn on the
+; photograph itself in the destination's own accent colour — grey Moon words on
+; grey rock, red Mars words on orange sand, without it.
+[sub_resource type="Gradient" id="Gradient_corner"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.01, 0.015, 0.04, 0.72, 0.01, 0.015, 0.04, 0.55, 0.01, 0.015, 0.04, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_corner"]
+gradient = SubResource("Gradient_corner")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(1, 1)
+fill_to = Vector2(0, 1)
+
+; The main menu, laid out after the splash reference: logo, then START,
+; SIGN IN and SETTINGS down the middle, LEARN and the board bottom-left. The
+; button looks (GoldPill, MenuPill) live in assets/ui/menu_theme.tres, shared
+; with the settings panel and the space-facts screen.
 [node name="Title" type="Control"]
 anchor_right = 1.0
 anchor_bottom = 1.0
+theme = ExtResource("6")
 script = ExtResource("1")
 
 [node name="Backdrop" type="ColorRect" parent="."]
@@ -39,17 +60,40 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("3")
 
-[node name="Caption" type="Label" parent="Attract"]
+; Bottom-right, behind the caption and the version stamp: an ellipse centred on
+; the corner, stretched wide because the words are.
+[node name="CornerShade" type="TextureRect" parent="Attract"]
+anchor_left = 1.0
 anchor_top = 1.0
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 62.0
-offset_top = -132.0
-offset_right = 560.0
-offset_bottom = -106.0
+offset_left = -620.0
+offset_top = -230.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_corner")
+expand_mode = 1
+
+; Bottom-right, right-aligned above the version stamp: the bottom-left corner
+; belongs to the LEARN and board tiles now, as in the reference.
+[node name="Caption" type="Label" parent="Attract"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -112.0
+offset_right = -36.0
+offset_bottom = -88.0
+grow_horizontal = 0
 grow_vertical = 0
 theme_override_font_sizes/font_size = 17
-theme_override_colors/font_color = Color(0.62, 0.7, 0.84, 1)
+theme_override_colors/font_color = Color(0.78, 0.84, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.9)
+theme_override_constants/outline_size = 5
 text = "ภารกิจที่ 1 จาก 4"
+horizontal_alignment = 2
 
 [node name="Destination" type="Label" parent="Attract/Caption"]
 anchor_top = 1.0
@@ -61,76 +105,200 @@ theme_override_font_sizes/font_size = 34
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.9)
 theme_override_constants/outline_size = 6
 text = "ISS"
+horizontal_alignment = 2
 
 ; The same Earth-and-alien-traffic backdrop the briefing and quiz use, so the
 ; kiosk's first screen already shows what the game is about — and so an idle
 ; screen has something moving on it. Its own Earth photograph is turned off
 ; here: the attract cycle above is already showing a world, and two of them
 ; stacked read as fog.
+; Ticket 3 (a bright exhibition hall): the photograph runs at nearly full
+; strength and is darkened only here, in the middle, behind the logo and the
+; menu — so they stay first while the Earth's limb, the station deck and the
+; ships out at the sides stay bright. A radial gradient stretched to the screen,
+; so an ellipse. Below the ships, so they cross it at full strength.
+[node name="Shade" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_shade")
+expand_mode = 1
+
 [node name="SpaceBackdrop" parent="." instance=ExtResource("2")]
 image_opacity = 0.0
+ship_opacity = 1.0
+ship_width_range = Vector2(110, 170)
+lane_range = Vector2(0.11, 0.3)
+ship_outline = 5.0
 
 [node name="Layout" type="MarginContainer" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
+mouse_filter = 2
 theme_override_constants/margin_left = 90
-theme_override_constants/margin_top = 60
+theme_override_constants/margin_top = 26
 theme_override_constants/margin_right = 90
-theme_override_constants/margin_bottom = 70
+theme_override_constants/margin_bottom = 26
 
 [node name="Column" type="VBoxContainer" parent="Layout"]
+mouse_filter = 2
 alignment = 1
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
-; Wide letter spacing is doing the work of a logo here — there is no wordmark art
-; yet, and a plain centred title at this size reads as placeholder rather than as
-; a game. Replace with the real logo in the art pass.
-[node name="Logo" type="Label" parent="Layout/Column"]
-theme_override_font_sizes/font_size = 88
-theme_override_colors/font_color = Color(0.93, 0.97, 1, 1)
-theme_override_colors/font_outline_color = Color(0.12, 0.42, 0.78, 0.85)
-theme_override_constants/outline_size = 10
-text = "D A R K   S E C T O R"
-horizontal_alignment = 1
+; Logo and ribbon as one lockup. The negative separation tucks the ribbon up
+; over the point of the logo's badge, as in the splash reference, instead of
+; leaving a strip of sky between them; the ribbon is drawn second, so on top.
+[node name="Lockup" type="VBoxContainer" parent="Layout/Column"]
+theme_override_constants/separation = -20
 
-[node name="Tagline" type="Label" parent="Layout/Column"]
-theme_override_font_sizes/font_size = 26
-theme_override_colors/font_color = Color(0.72, 0.82, 0.95, 1)
-text = "ปกป้องระบบสุริยะ   เรียนรู้ความลับของจักรวาล"
-horizontal_alignment = 1
+; The logo art (tools/prepare_logo.gd writes it). Its height is this node's
+; minimum height — the one number to turn if the menu below needs more room;
+; the width follows from the picture's own aspect. Mipmapped and sampled with
+; them, because a ~2300px master is shrunk to ~700px on a 1080p panel.
+[node name="Logo" type="TextureRect" parent="Layout/Column/Lockup"]
+custom_minimum_size = Vector2(0, 290)
+texture_filter = 4
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Gap" type="Control" parent="Layout/Column"]
-custom_minimum_size = Vector2(0, 34)
-
-[node name="StartButton" type="Button" parent="Layout/Column"]
-custom_minimum_size = Vector2(420, 96)
+; The ribbon is art with no words on it; the tagline is a Label on top, so it is
+; Thai, in the UI font, and editable without regenerating anything. A TextureRect
+; rather than a 9-slice: a StyleBoxTexture draws its margins at the texture's own
+; pixel size, which for high-resolution art means ends hundreds of pixels wide.
+; tests/title_logo_test.gd checks the tagline fits between the ribbon's ends.
+[node name="Ribbon" type="TextureRect" parent="Layout/Column/Lockup"]
+custom_minimum_size = Vector2(500, 64)
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 36
-theme_override_styles/normal = SubResource("StyleBox_start")
-theme_override_styles/hover = SubResource("StyleBox_start")
-theme_override_styles/pressed = SubResource("StyleBox_start")
-theme_override_styles/focus = SubResource("StyleBox_start")
-text = "▶  เริ่มเกม"
+texture_filter = 4
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Corner" type="Control" parent="."]
-anchor_left = 1.0
-anchor_top = 1.0
+[node name="Tagline" type="Label" parent="Layout/Column/Lockup/Ribbon"]
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -280.0
-offset_top = -96.0
-offset_right = -36.0
-offset_bottom = -32.0
-grow_horizontal = 0
-grow_vertical = 0
+offset_top = -3.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.05, 0.16, 0.9)
+theme_override_constants/outline_size = 5
+text = "ปกป้องโลก เป็นฮีโร่กันเถอะ!"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-; Secondary on purpose: the board is for the player who has just finished, and
-; for whoever wants to see what they are up against. START is the screen's job.
-[node name="RankingButton" type="Button" parent="Corner"]
-anchor_right = 1.0
-anchor_bottom = 1.0
+; START, SIGN IN, SETTINGS — in that order of importance, and of size.
+[node name="Menu" type="VBoxContainer" parent="Layout/Column"]
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+; Half the logo's drawn width (~440px), so the logo leads and START sits under
+; it as the one clear thing to press — about 365x110 on a 1080p panel.
+[node name="StartButton" type="Button" parent="Layout/Column/Menu"]
+custom_minimum_size = Vector2(220, 66)
+size_flags_horizontal = 4
+theme_type_variation = &"GoldPill"
+theme_override_font_sizes/font_size = 30
+text = "▶ เริ่มเกม"
+
+; Its text becomes the signed-in name when there is one (Title.gd), trimmed
+; with an ellipsis so a long name never pushes the button wider.
+[node name="SignInButton" type="Button" parent="Layout/Column/Menu"]
+custom_minimum_size = Vector2(250, 52)
+size_flags_horizontal = 4
+theme_type_variation = &"MenuPill"
 theme_override_font_sizes/font_size = 22
-text = "🏆  อันดับ"
+text = "🧑‍🚀 ลงชื่อ / ใส่ชื่อ"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="SettingsButton" type="Button" parent="Layout/Column/Menu"]
+custom_minimum_size = Vector2(170, 46)
+size_flags_horizontal = 4
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 20
+text = "⚙ ตั้งค่า"
+
+; Bottom-left, as in the reference: the two ways off the title that are not a
+; run. Each tile is a plain button with its words laid over it, because one
+; Button cannot draw a white line and a gold line; the words ignore the mouse so
+; the whole tile is the touch target.
+[node name="Tiles" type="VBoxContainer" parent="."]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = -190.0
+offset_right = 306.0
+offset_bottom = -28.0
+grow_vertical = 0
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="LearnButton" type="Button" parent="Tiles"]
+custom_minimum_size = Vector2(270, 72)
+theme_type_variation = &"MenuPill"
+
+[node name="Words" type="HBoxContainer" parent="Tiles/LearnButton"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_right = -12.0
+offset_bottom = -3.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Icon" type="Label" parent="Tiles/LearnButton/Words"]
+theme_override_font_sizes/font_size = 30
+text = "🎓"
+vertical_alignment = 1
+
+[node name="Lines" type="VBoxContainer" parent="Tiles/LearnButton/Words"]
+mouse_filter = 2
+theme_override_constants/separation = -6
+alignment = 1
+
+[node name="Line1" type="Label" parent="Tiles/LearnButton/Words/Lines"]
+theme_override_font_sizes/font_size = 19
+text = "เรียนรู้"
+
+[node name="Line2" type="Label" parent="Tiles/LearnButton/Words/Lines"]
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
+text = "เรื่องอวกาศ!"
+
+; Replaces the old corner "อันดับ" button; same destination, the board view-only.
+[node name="RankButton" type="Button" parent="Tiles"]
+custom_minimum_size = Vector2(270, 72)
+theme_type_variation = &"MenuPill"
+
+[node name="Words" type="HBoxContainer" parent="Tiles/RankButton"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_right = -12.0
+offset_bottom = -3.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Icon" type="Label" parent="Tiles/RankButton/Words"]
+theme_override_font_sizes/font_size = 30
+text = "🏆"
+vertical_alignment = 1
+
+[node name="Lines" type="VBoxContainer" parent="Tiles/RankButton/Words"]
+mouse_filter = 2
+theme_override_constants/separation = -6
+alignment = 1
+
+[node name="Line1" type="Label" parent="Tiles/RankButton/Words/Lines"]
+theme_override_font_sizes/font_size = 19
+text = "ปกป้องโลก!"
+
+[node name="Line2" type="Label" parent="Tiles/RankButton/Words/Lines"]
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
+text = "ขึ้นอันดับหนึ่ง!"
 
 [node name="Version" type="Label" parent="."]
 anchor_left = 1.0
@@ -144,6 +312,11 @@ offset_bottom = -8.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.45, 0.5, 0.6, 1)
+theme_override_colors/font_color = Color(0.62, 0.67, 0.78, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.9)
+theme_override_constants/outline_size = 4
 text = "v1.0"
 horizontal_alignment = 2
+
+; Last, so it draws over everything when open. Hidden until SETTINGS is pressed.
+[node name="SettingsPanel" parent="." instance=ExtResource("7")]

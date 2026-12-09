@@ -20,15 +20,24 @@
 ; built for, Segoe UI Symbol/Emoji cover all of them. A web export has no system
 ; fonts to reach for, so those glyphs fall back to tofu there; the text beside
 ; every one of them still says what the button does.
-[gd_resource type="FontVariation" load_steps=3 format=3]
+;
+; Two SystemFonts, not one listing both names: a SystemFont loads only the
+; *first* of its names that exists, so "Segoe UI Symbol" won and the emoji the
+; main menu uses (🧑‍🚀 🎓 🎵 🔊 🔇) were reaching the screen only through the
+; OS's own last-resort fallback. Naming Segoe UI Emoji as its own fallback makes
+; that deliberate — and lets tests/main_menu_test.gd check it.
+[gd_resource type="FontVariation" load_steps=4 format=3]
 
 [ext_resource type="FontFile" path="res://assets/font/NotoSansThai-Regular.ttf" id="1"]
 
 [sub_resource type="SystemFont" id="SystemFont_symbols"]
 font_names = PackedStringArray("Segoe UI Symbol", "Segoe UI Emoji", "Segoe UI", "Arial")
 
+[sub_resource type="SystemFont" id="SystemFont_emoji"]
+font_names = PackedStringArray("Segoe UI Emoji")
+
 [resource]
-fallbacks = Array[Font]([SubResource("SystemFont_symbols")])
+fallbacks = Array[Font]([SubResource("SystemFont_symbols"), SubResource("SystemFont_emoji")])
 base_font = ExtResource("1")
 variation_opentype = {
 2003265652: 600.0

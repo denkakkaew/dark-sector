@@ -38,13 +38,48 @@ const REQUIRED_NODES: Dictionary = {
 		"Layout/Column/Remember",
 		"Layout/Column/ContinueButton",
 	],
+	"res://scenes/Title.tscn": [
+		"Attract",
+		"Layout/Column/Lockup/Logo",
+		"Layout/Column/Menu/StartButton",
+		"Layout/Column/Menu/SignInButton",
+		"Layout/Column/Menu/SettingsButton",
+		"Tiles/LearnButton",
+		"Tiles/RankButton",
+		"SettingsPanel",
+	],
+	"res://scenes/SettingsPanel.tscn": [
+		"Dim",
+		"Center/Card/Box/Volume/MusicSlider",
+		"Center/Card/Box/Volume/EffectsSlider",
+		"Center/Card/Box/MuteButton",
+		"Center/Card/Box/Difficulty/Easy",
+		"Center/Card/Box/Difficulty/Medium",
+		"Center/Card/Box/Difficulty/Hard",
+		"Center/Card/Box/CloseButton",
+	],
+	"res://scenes/SpaceFacts.tscn": [
+		"Photo",
+		"AccentWash",
+		"Layout/Column/Tabs",
+		"Layout/Column/Row/Card",
+		"Layout/Column/Row/Card/CardBox/Rule",
+		"Layout/Column/Row/Card/CardBox/FactText",
+		"Layout/Column/Row/PrevButton",
+		"Layout/Column/Row/NextButton",
+		"Layout/Column/Dots",
+		"Layout/Column/BackButton",
+	],
 }
 
 ## The two screens that read the drawn fact. Neither may draw it — see
 ## `SceneRouter.show_briefing()`.
+## The space-facts browser is on the list too: it reads every fact, and drawing a
+## variant there would change which fact the next run teaches.
 const READING_SCREENS: PackedStringArray = [
 	"res://scripts/Briefing.gd",
 	"res://scripts/FactCard.gd",
+	"res://scripts/SpaceFacts.gd",
 ]
 
 
@@ -58,6 +93,7 @@ func test_every_screen_the_router_can_reach_exists_on_disk() -> void:
 		SceneRouter.QUIZ,
 		SceneRouter.GAME,
 		SceneRouter.RESULTS,
+		SceneRouter.SPACE_FACTS,
 	]
 	for path in screens:
 		assert_bool(ResourceLoader.exists(path)) \

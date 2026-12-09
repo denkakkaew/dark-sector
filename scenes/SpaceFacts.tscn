@@ -1,0 +1,153 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/SpaceFacts.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/DestinationBackdrop.gd" id="2"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="3"]
+
+; Same scrim as the fact card: the photograph is scenery, the card is the point.
+[sub_resource type="Gradient" id="Gradient_scrim"]
+offsets = PackedFloat32Array(0, 0.42, 1)
+colors = PackedColorArray(0.02, 0.025, 0.05, 0, 0.02, 0.025, 0.05, 0.45, 0.02, 0.025, 0.05, 0.82)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_scrim"]
+gradient = SubResource("Gradient_scrim")
+width = 8
+height = 128
+fill_to = Vector2(0, 1)
+
+; The fact card's own card. Its border takes the destination's accent at runtime.
+[sub_resource type="StyleBoxFlat" id="StyleBox_fact"]
+content_margin_left = 40.0
+content_margin_top = 24.0
+content_margin_right = 40.0
+content_margin_bottom = 28.0
+bg_color = Color(0.07, 0.08, 0.12, 0.95)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.42, 0.56, 0.75, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_tabs"]
+
+; The title's LEARN SPACE FACTS. Every fact the campaign teaches, by destination:
+; tabs across the top, one card at a time, arrows to page. The tabs and dots are
+; built by the script from CampaignData, so a new fact or a fifth scene shows up
+; here without touching this file.
+[node name="SpaceFacts" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("3")
+script = ExtResource("1")
+tab_group = SubResource("ButtonGroup_tabs")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.035, 0.04, 0.07, 1)
+
+[node name="Photo" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2")
+image_alpha = 0.34
+
+[node name="Scrim" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_scrim")
+
+[node name="AccentWash" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.24, 0.55, 0.9, 0.12)
+
+[node name="Layout" type="MarginContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 50
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 50
+theme_override_constants/margin_bottom = 26
+
+[node name="Column" type="VBoxContainer" parent="Layout"]
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Heading" type="Label" parent="Layout/Column"]
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.06, 0.9)
+theme_override_constants/outline_size = 5
+text = "🎓 เรียนรู้เรื่องอวกาศ"
+horizontal_alignment = 1
+
+; One ChoicePill per destination, added by the script.
+[node name="Tabs" type="HBoxContainer" parent="Layout/Column"]
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Row" type="HBoxContainer" parent="Layout/Column"]
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="PrevButton" type="Button" parent="Layout/Column/Row"]
+custom_minimum_size = Vector2(68, 68)
+size_flags_vertical = 4
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 28
+text = "◄"
+
+[node name="Card" type="PanelContainer" parent="Layout/Column/Row"]
+custom_minimum_size = Vector2(800, 280)
+theme_override_styles/panel = SubResource("StyleBox_fact")
+
+[node name="CardBox" type="VBoxContainer" parent="Layout/Column/Row/Card"]
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Badge" type="Label" parent="Layout/Column/Row/Card/CardBox"]
+theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(1, 0.87, 0.35, 1)
+text = "รู้หรือไม่?"
+horizontal_alignment = 1
+
+[node name="Rule" type="ColorRect" parent="Layout/Column/Row/Card/CardBox"]
+custom_minimum_size = Vector2(240, 4)
+size_flags_horizontal = 4
+color = Color(0.24, 0.55, 0.9, 1)
+
+[node name="FactText" type="Label" parent="Layout/Column/Row/Card/CardBox"]
+custom_minimum_size = Vector2(720, 0)
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+text = "สถานีอวกาศ ISS โคจรสูงราว 400 กม. เหนือพื้นโลก"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="NextButton" type="Button" parent="Layout/Column/Row"]
+custom_minimum_size = Vector2(68, 68)
+size_flags_vertical = 4
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 28
+text = "►"
+
+; One dot per fact, added by the script; the current one is gold.
+[node name="Dots" type="HBoxContainer" parent="Layout/Column"]
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="BackButton" type="Button" parent="Layout/Column"]
+custom_minimum_size = Vector2(200, 54)
+size_flags_horizontal = 4
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 24
+text = "⌂ กลับ"

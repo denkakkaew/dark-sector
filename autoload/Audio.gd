@@ -30,6 +30,10 @@ const MUSIC_FADE: float = 0.9
 ## have a sound of their own. The members are the sign-in keyboard's keys.
 const NO_CLICK_GROUP := "silent_button"
 
+## The buses the settings panel's sliders drive. Master is left to the room —
+## it is what the mute switch and the staff turn down.
+const SETTABLE_BUSES: PackedStringArray = ["Music", "SFX"]
+
 var _voices: Array[AudioStreamPlayer] = []
 var _next_voice: int = 0
 var _music_players: Array[AudioStreamPlayer] = []
@@ -39,12 +43,24 @@ var _music_tween: Tween
 ## Sounds already loaded, by name. Also caches the misses as `null`, so a missing
 ## file warns once instead of once per laser shot.
 var _cache: Dictionary = {}
+## The mix each bus was tuned to (`default_bus_layout.tres`), read once at
+## startup. The settings panel's sliders are fractions *of this*, so the tuned
+## balance between music and effects survives anyone dragging them.
+var _default_db: Dictionary = {}
+## Where each settings slider sits, 0–1. 1.0 is the tuned mix.
+var _fractions: Dictionary = {}
 
 
 func _ready() -> void:
 	# Sound has to keep working while the tree is paused: the game-over card
 	# pauses everything and is exactly where the game-over sting plays.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+	for bus in SETTABLE_BUSES:
+		var index := AudioServer.get_bus_index(bus)
+		if index >= 0:
+			_default_db[bus] = AudioServer.get_bus_volume_db(index)
+			_fractions[bus] = 1.0
 
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
@@ -155,6 +171,44 @@ func set_bus_volume(bus_name: String, volume_db: float) -> void:
 	var index := AudioServer.get_bus_index(bus_name)
 	if index >= 0:
 		AudioServer.set_bus_volume_db(index, volume_db)
+
+
+## Set a bus from the visitor's settings slider. `fraction` is of the tuned mix:
+## 1.0 puts the bus back exactly where `default_bus_layout.tres` has it, lower
+## turns it down, 0 silences it. There is deliberately no way *above* the mix —
+## a child at a kiosk in a shared hall does not get to make it louder.
+func set_volume_fraction(bus_name: String, fraction: float) -> void:
+	var index := AudioServer.get_bus_index(bus_name)
+	if index < 0 or not _default_db.has(bus_name):
+		return
+	fraction = clampf(fraction, 0.0, 1.0)
+	_fractions[bus_name] = fraction
+	# linear_to_db(0) is -inf; muting the bus says the same thing without it.
+	AudioServer.set_bus_mute(index, fraction <= 0.0)
+	if fraction > 0.0:
+		AudioServer.set_bus_volume_db(index, _default_db[bus_name] + linear_to_db(fraction))
+
+
+func volume_fraction(bus_name: String) -> float:
+	return _fractions.get(bus_name, 1.0)
+
+
+## Everything off, from the settings panel. On Master, so it silences music and
+## effects together without touching where either slider sits.
+func set_muted(muted: bool) -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), muted)
+
+
+func is_muted() -> bool:
+	return AudioServer.is_bus_mute(AudioServer.get_bus_index("Master"))
+
+
+## Back to the tuned mix, sound on. `IdleWatch` calls this on its reset, so the
+## next child does not walk up to a kiosk the last one left silent.
+func reset_to_defaults() -> void:
+	for bus in _default_db:
+		set_volume_fraction(bus, 1.0)
+	set_muted(false)
 
 
 func _start_boot_music() -> void:
