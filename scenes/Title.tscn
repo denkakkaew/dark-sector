@@ -1,8 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/Title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
 [ext_resource type="Script" path="res://scripts/AttractBackdrop.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo/dark_sector_logo.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo/logo_ribbon.png" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_start"]
 content_margin_left = 40.0
@@ -74,7 +76,7 @@ image_opacity = 0.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_constants/margin_left = 90
-theme_override_constants/margin_top = 60
+theme_override_constants/margin_top = 40
 theme_override_constants/margin_right = 90
 theme_override_constants/margin_bottom = 70
 
@@ -82,25 +84,45 @@ theme_override_constants/margin_bottom = 70
 alignment = 1
 theme_override_constants/separation = 18
 
-; Wide letter spacing is doing the work of a logo here — there is no wordmark art
-; yet, and a plain centred title at this size reads as placeholder rather than as
-; a game. Replace with the real logo in the art pass.
-[node name="Logo" type="Label" parent="Layout/Column"]
-theme_override_font_sizes/font_size = 88
-theme_override_colors/font_color = Color(0.93, 0.97, 1, 1)
-theme_override_colors/font_outline_color = Color(0.12, 0.42, 0.78, 0.85)
-theme_override_constants/outline_size = 10
-text = "D A R K   S E C T O R"
-horizontal_alignment = 1
+; The logo art (tools/prepare_logo.gd writes it). Its height is this node's
+; minimum height — the one number to turn if the menu below needs more room;
+; the width follows from the picture's own aspect. Mipmapped and sampled with
+; them, because a 2560px master is shrunk to ~1070px on a 1080p panel.
+[node name="Logo" type="TextureRect" parent="Layout/Column"]
+custom_minimum_size = Vector2(0, 290)
+texture_filter = 4
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Tagline" type="Label" parent="Layout/Column"]
-theme_override_font_sizes/font_size = 26
-theme_override_colors/font_color = Color(0.72, 0.82, 0.95, 1)
-text = "ปกป้องระบบสุริยะ   เรียนรู้ความลับของจักรวาล"
+; The ribbon is art with no words on it; the tagline is a Label on top, so it is
+; Thai, in the UI font, and editable without regenerating anything. A TextureRect
+; rather than a 9-slice: a StyleBoxTexture draws its margins at the texture's own
+; pixel size, which for high-resolution art means ends hundreds of pixels wide.
+; tests/title_logo_test.gd checks the tagline fits between the ribbon's ends.
+[node name="Ribbon" type="TextureRect" parent="Layout/Column"]
+custom_minimum_size = Vector2(500, 64)
+size_flags_horizontal = 4
+texture_filter = 4
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Tagline" type="Label" parent="Layout/Column/Ribbon"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+offset_bottom = -3.0
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.05, 0.16, 0.9)
+theme_override_constants/outline_size = 5
+text = "ปกป้องโลก เป็นฮีโร่กันเถอะ!"
 horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Gap" type="Control" parent="Layout/Column"]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 20)
 
 [node name="StartButton" type="Button" parent="Layout/Column"]
 custom_minimum_size = Vector2(420, 96)

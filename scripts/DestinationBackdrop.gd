@@ -19,8 +19,8 @@ extends Control
 const IMAGE_PATH := "res://assets/backdrop/destination_%d.png"
 
 ## How strongly the photograph is allowed to show. The attract screen can afford
-## 0.5 behind an 88-pixel logo; these screens are read at 28 and the story line
-## has to win, so they set this lower per instance.
+## 0.5 behind its outlined logo art; these screens are read at 28 and the story
+## line has to win, so they set this lower per instance.
 @export_range(0.0, 1.0) var image_alpha: float = 0.40
 ## Faded in rather than cut to, so the screen arrives instead of appearing.
 @export var fade_in: float = 0.9

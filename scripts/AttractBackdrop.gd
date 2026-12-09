@@ -20,9 +20,10 @@ const IMAGE_PATH := DestinationBackdrop.IMAGE_PATH
 ## Seconds a destination is held before it starts giving way to the next.
 const HOLD: float = 6.0
 const FADE: float = 2.2
-## How strongly the photograph is allowed to show. It is behind an 88-pixel logo
-## and the one button that matters; at full strength the START button loses its
-## edge against Earth's day side.
+## How strongly the photograph is allowed to show. It is behind the logo art,
+## the Thai tagline and the one button that matters; at full strength the START
+## button loses its edge against Earth's day side. The logo carries its own dark
+## outline and badge, so it is the button, not the logo, that sets this.
 const IMAGE_ALPHA: float = 0.5
 
 @onready var _caption: Label = $Caption

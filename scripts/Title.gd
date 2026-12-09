@@ -7,7 +7,7 @@ extends Control
 
 @onready var _start_button: Button = $Layout/Column/StartButton
 @onready var _ranking_button: Button = $Corner/RankingButton
-@onready var _logo: Label = $Layout/Column/Logo
+@onready var _logo: TextureRect = $Layout/Column/Logo
 
 ## Guards the handoff: the router's scene change is deferred, so a button can be
 ## pressed again in the frames before this screen actually goes away.
@@ -23,14 +23,19 @@ func _ready() -> void:
 	_breathe_logo()
 
 
-## A slow pulse on the logo, so an idle kiosk doesn't look like a frozen one.
+## A slow breath on the logo, so an idle kiosk doesn't look like a frozen one.
 ## The backdrop's drifting ships say the same thing, but they are faint by design
-## and from across a room this is what carries.
+## and from across a room this is what carries. Scale, not alpha: fading a
+## full-colour logo reads as the screen dimming, where a breath reads as alive.
 func _breathe_logo() -> void:
+	# Grow from the middle. The container sets the size after _ready, and again
+	# whenever the window changes, so the pivot follows it.
+	_logo.resized.connect(func() -> void: _logo.pivot_offset = _logo.size / 2.0)
+	_logo.pivot_offset = _logo.size / 2.0
 	var tween := create_tween().set_loops()
-	tween.tween_property(_logo, "modulate", Color(1.0, 1.0, 1.0, 0.72), 2.2) \
+	tween.tween_property(_logo, "scale", Vector2.ONE * 1.025, 2.2) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(_logo, "modulate", Color.WHITE, 2.2) \
+	tween.tween_property(_logo, "scale", Vector2.ONE, 2.2) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
