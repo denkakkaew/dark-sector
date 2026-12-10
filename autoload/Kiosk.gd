@@ -6,7 +6,10 @@ extends Node
 ## Manager, edge swipes) is the kiosk account's job: KIOSK_SETUP.md. This is the
 ## part the game itself can do. Both switches live in Config's `kiosk` section,
 ## follow it live, and are honoured in release builds only, so a developer keeps
-## a cursor and a window.
+## a cursor and a window. Never in a browser (the web build on GitHub Pages is
+## a release build too): there the pointer is how a visitor clicks, and a page
+## may not hold itself full screen. The heartbeat is the Windows launcher's, so
+## it is off there as well.
 ##
 ## Freezing (ticket 61): in a release build this writes `HEARTBEAT_PATH` every
 ## `HEARTBEAT_SECONDS` from `_process`, which runs even while the battle is
@@ -40,7 +43,7 @@ signal attention_changed
 var flag_path: String = FLAG_PATH
 ## Hooks a test swaps, so it can run the release behaviour in a debug build
 ## and never touch the real window or quit the test run.
-var is_release: Callable = func() -> bool: return not OS.is_debug_build()
+var is_release: Callable = func() -> bool: return locks_down(OS.is_debug_build(), OS.has_feature("web"))
 var get_window_mode: Callable = func() -> int: return DisplayServer.window_get_mode()
 var set_window_mode: Callable = func(mode: int) -> void: DisplayServer.window_set_mode(mode)
 var set_mouse_mode: Callable = func(mode: int) -> void: Input.mouse_mode = mode
@@ -60,6 +63,11 @@ var last_problem := ""
 ## The full-screen mode to go back to: the one the game started in
 ## (project.godot's window/size/mode), or exclusive if it started windowed.
 var fullscreen_mode: int = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+## Whether a build gets the kiosk behaviour: a release build, not in a browser.
+static func locks_down(debug_build: bool, web: bool) -> bool:
+	return not debug_build and not web
 
 
 func _ready() -> void:

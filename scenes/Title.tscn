@@ -129,6 +129,12 @@ texture = SubResource("GradientTexture2D_shade")
 expand_mode = 1
 
 [node name="SpaceBackdrop" parent="." instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 image_opacity = 0.0
 ship_opacity = 1.0
 ship_width_range = Vector2(110, 170)
@@ -382,3 +388,9 @@ offset_right = -36.0
 offset_bottom = 80.0
 
 [node name="SettingsPanel" parent="." instance=ExtResource("7")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2

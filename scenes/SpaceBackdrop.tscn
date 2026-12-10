@@ -6,6 +6,8 @@
 ; Shared by the briefing and the quiz. Sits behind their text, so everything
 ; here is deliberately faint — the script sets the final opacities.
 [node name="SpaceBackdrop" type="Control"]
+layout_mode = 3
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2

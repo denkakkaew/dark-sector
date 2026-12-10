@@ -109,6 +109,12 @@ color = Color(0.24, 0.55, 0.9, 0.05)
 
 ; Faint traffic only: this screen carries the most text of any.
 [node name="SpaceBackdrop" parent="." instance=ExtResource("3")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 image_opacity = 0.0
 
 ; Top left: which mission, of how many, and where. The briefing's badge.

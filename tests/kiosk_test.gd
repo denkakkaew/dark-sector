@@ -64,6 +64,15 @@ func test_the_pointer_is_hidden_only_in_a_release_build_with_the_switch_on() -> 
 	assert_int(_mouse.back()).is_equal(Input.MOUSE_MODE_VISIBLE)
 
 
+func test_only_a_windows_release_build_locks_down() -> void:
+	# The web build is a release build too, and a browser visitor needs the
+	# pointer to click; a debug build is a developer's.
+	assert_bool(Kiosk.locks_down(false, false)).is_true()
+	assert_bool(Kiosk.locks_down(false, true)).is_false()
+	assert_bool(Kiosk.locks_down(true, false)).is_false()
+	assert_bool(Kiosk.locks_down(true, true)).is_false()
+
+
 func test_a_window_or_minimised_game_goes_back_to_full_screen() -> void:
 	for mode in [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_MINIMIZED, DisplayServer.WINDOW_MODE_MAXIMIZED]:
 		_window_mode[0] = mode
