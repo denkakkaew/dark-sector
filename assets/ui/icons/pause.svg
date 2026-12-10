@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The battle's pause button (ticket 30): two bars. -->
+  <rect x="8.5" y="7" width="5.2" height="18" rx="1.6" fill="#ffffff"/>
+  <rect x="18.3" y="7" width="5.2" height="18" rx="1.6" fill="#ffffff"/>
+</svg>

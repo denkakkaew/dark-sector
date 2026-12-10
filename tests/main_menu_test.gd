@@ -19,6 +19,7 @@ const MENU_BUTTONS: PackedStringArray = [
 	"Layout/Column/Menu/SettingsButton",
 	"Tiles/LearnButton",
 	"Tiles/RankButton",
+	"MuteButton",
 ]
 const SETTINGS_BUTTONS: PackedStringArray = [
 	"Center/Card/Box/MuteButton",
@@ -234,9 +235,13 @@ func test_space_facts_shows_every_fact_of_every_destination() -> void:
 func test_browsing_facts_does_not_touch_the_quiz_draw() -> void:
 	var variant := GameState.quiz_variant
 	var last: Dictionary = GameState.get("_last_quiz_variant").duplicate()
+	var decks: Dictionary = GameState.get("_quiz_decks").duplicate(true)
+	var order: PackedInt32Array = GameState.quiz_answer_order
 	var facts := _in_tree(SPACE_FACTS)
 	for i in range(1, CampaignData.count() + 1):
 		facts.show_destination(i)
 		facts.show_fact(2)
 	assert_int(GameState.quiz_variant).is_equal(variant)
 	assert_dict(GameState.get("_last_quiz_variant")).is_equal(last)
+	assert_dict(GameState.get("_quiz_decks")).is_equal(decks)
+	assert_array(Array(GameState.quiz_answer_order)).is_equal(Array(order))

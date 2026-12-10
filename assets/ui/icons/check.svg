@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The right answer on the quiz: a white tick in a green disc. -->
+  <circle cx="16" cy="16" r="14" fill="#2fbf5a" stroke="#d8ffe2" stroke-width="2"/>
+  <path d="M9 16.5 L14 21.5 L23.5 11" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

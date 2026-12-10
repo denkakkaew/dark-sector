@@ -18,31 +18,36 @@ extends GdUnitTestSuite
 ## moment to notice the file has to exist.
 const SOUNDS_IN_USE: PackedStringArray = [
 	"laser",            # Turret.try_fire
-	"armour_hit",       # AlienShip._show_armour_damage
-	"alien_explode",    # AlienShip._explode
-	"carrier_explode",  # AlienShip._explode, armoured
+	"armour_hit",       # AlienShip._show_armour_damage (a set of takes)
+	"alien_explode",    # AlienShip._explode (a set of takes)
+	"carrier_explode",  # AlienShip._explode, armoured (a set of takes)
 	"leak",             # HUD._on_damage_taken
 	"game_over",        # HUD._on_game_over
 	"scene_cleared",    # HUD._on_scene_cleared
 	"victory",          # HUD._on_scene_cleared, last scene
-	"quiz_correct",     # Quiz._on_answer_pressed
-	"quiz_wrong",       # Quiz._on_answer_pressed
-	"countdown",        # Quiz._run_countdown, FactCard._reveal
+	"quiz_correct",     # Quiz.press_answer
+	"quiz_wrong",       # Quiz.press_answer
+	"countdown",        # Quiz.press_next/_process, Briefing.press_go/_process
 	"launch",           # Quiz._launch, Briefing._reveal
 	"ui_click",         # Audio._on_any_button_pressed, every button in the game
 	"ui_key",           # SignIn._on_key_pressed
+	"shield_up",        # Game.use_item("shield")
+	"boost_up",         # Game.use_item("boost")
+	"nuke",             # Game.nuke
+	"combo",            # HUD._on_combo_milestone
 ]
 
-const BEDS_IN_USE: PackedStringArray = ["menu", "battle"]
+const BEDS_IN_USE: PackedStringArray = ["menu", "learn", "battle"]
 
 
 func test_every_sound_the_game_asks_for_exists() -> void:
+	# A name is either one file or a numbered set of takes (ticket 20).
 	for sound in SOUNDS_IN_USE:
-		var path: String = Audio.SFX_PATH % sound
-		assert_bool(ResourceLoader.exists(path)) \
-			.override_failure_message("No sound file at %s" % path) \
+		assert_bool(Audio.has_sound(sound)) \
+			.override_failure_message("No sound file (or takes) for '%s'" % sound) \
 			.is_true()
-		assert_object(load(path)).is_instanceof(AudioStream)
+		for path in Audio.variants_of(sound):
+			assert_object(load(path)).is_instanceof(AudioStream)
 
 
 func test_every_music_bed_exists() -> void:
@@ -66,11 +71,13 @@ func test_the_mix_has_somewhere_to_send_music_and_effects() -> void:
 	assert_int(AudioServer.get_bus_index("SFX")).is_greater_equal(0)
 
 
-func test_the_battle_is_the_only_screen_with_its_own_bed() -> void:
+func test_each_screen_gets_its_bed() -> void:
+	# Ticket 19: the screens a child reads on get the calm `learn` bed.
 	assert_str(Audio.bed_for_scene(SceneRouter.GAME)).is_equal("battle")
+	for screen in [SceneRouter.BRIEFING, SceneRouter.QUIZ, SceneRouter.SPACE_FACTS]:
+		assert_str(Audio.bed_for_scene(screen)).is_equal("learn")
 	for screen in [
-		SceneRouter.TITLE, SceneRouter.SIGN_IN, SceneRouter.BRIEFING,
-		SceneRouter.FACT_CARD, SceneRouter.QUIZ, SceneRouter.RESULTS,
+		SceneRouter.TITLE, SceneRouter.SIGN_IN, SceneRouter.RESULTS, SceneRouter.DISPLAY_CALIBRATION,
 	]:
 		assert_str(Audio.bed_for_scene(screen)).is_equal("menu")
 
@@ -89,7 +96,7 @@ func test_every_destination_has_a_photograph_for_the_attract_screen() -> void:
 	# A scene with no still is dropped from the cycle without a word, so the
 	# title would quietly advertise three destinations out of four.
 	#
-	# It guards the briefing and the fact card too: `DestinationBackdrop` shows
+	# It guards the briefing and the space-facts browser too: `DestinationBackdrop` shows
 	# the same photographs held still, and `AttractBackdrop.IMAGE_PATH` is an
 	# alias of its constant, so one missing file is one silently plain screen in
 	# three places rather than one.

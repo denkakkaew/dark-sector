@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The mute button while sound is on (ticket 60): a speaker and two waves. -->
+  <path d="M4 12 H9 L16 6 V26 L9 20 H4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M20 11.5 Q23 16 20 20.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M23.5 8 Q29 16 23.5 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

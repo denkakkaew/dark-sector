@@ -13,9 +13,27 @@ extends Node
 ## `assets/audio/` replaceable a file at a time: drop in a new `laser.wav` and no
 ## script changes.
 ##
-## **The current sounds are placeholders**, synthesised by
-## `tools/gen_placeholder_audio.py`. They are here so the game can be tuned with
-## sound in it rather than against silence; they are not meant to ship.
+## **Where the sounds come from.** The music beds and the alien explosions are
+## generated recordings, prepared by `tools/prepare_audio.py` (levelled, looped,
+## split into takes); the rest are placeholders synthesised by
+## `tools/gen_placeholder_audio.py`, there so the game can be tuned with sound in
+## it rather than against silence.
+##
+## **Takes (ticket 20).** A sound can be a numbered set — `alien_explode_1.wav`
+## … `_4.wav` — instead of one file. `play()` then picks a take at random, never
+## the one it played last time, so a wave of explosions sounds like a fleet and
+## not one sample on repeat. Takes are found by filename, so they are added or
+## removed without touching code; a name with no numbered takes plays its single
+## `name.wav` as before.
+##
+## **Overlap.** No more than `MAX_SAME` copies of one sound play at once: another
+## restarts the oldest of them rather than stacking. The Master bus carries a
+## hard limiter and the Music bus ducks under the effects
+## (`default_bus_layout.tres`). Godot's web export plays samples without bus
+## effects, so those two apply to the Windows kiosk build.
+
+## Mute-all turned on or off (ticket 60): every MUTE control follows it.
+signal muted_changed(muted: bool)
 
 const SFX_PATH := "res://assets/audio/sfx/%s.wav"
 const MUSIC_PATH := "res://assets/audio/music/%s.wav"
@@ -25,6 +43,10 @@ const MUSIC_PATH := "res://assets/audio/music/%s.wav"
 ## ringing — so this is sized for a bad moment, not an average one.
 const VOICES: int = 16
 const MUSIC_FADE: float = 0.9
+## The highest-numbered take `variants_of()` looks for (`name_1` … `name_8`).
+const MAX_VARIANTS: int = 8
+## Copies of one sound allowed to play at once (ticket 20).
+const MAX_SAME: int = 4
 
 ## Buttons in this group are skipped by the automatic click below, because they
 ## have a sound of their own. The members are the sign-in keyboard's keys.
@@ -36,6 +58,17 @@ const SETTABLE_BUSES: PackedStringArray = ["Music", "SFX"]
 
 var _voices: Array[AudioStreamPlayer] = []
 var _next_voice: int = 0
+## What each voice is playing (by sound name) and when it started, in plays,
+## so the overlap cap can find the oldest copy of a sound.
+var _voice_sounds: PackedStringArray = []
+var _voice_started: PackedInt64Array = []
+var _plays: int = 0
+## Each name's takes, as paths, found once. Empty when the sound has no file.
+var _variants: Dictionary = {}
+## The take each name played last, so the next pick can avoid it.
+var _last_take: Dictionary = {}
+## The one random source for every pick and pitch jitter, so a test can seed it.
+var _rng := RandomNumberGenerator.new()
 var _music_players: Array[AudioStreamPlayer] = []
 var _active_music: int = 0
 var _current_bed: String = ""
@@ -47,8 +80,15 @@ var _cache: Dictionary = {}
 ## startup. The settings panel's sliders are fractions *of this*, so the tuned
 ## balance between music and effects survives anyone dragging them.
 var _default_db: Dictionary = {}
-## Where each settings slider sits, 0–1. 1.0 is the tuned mix.
+## Where each settings slider sits, 0–1. 1.0 is the venue level.
 var _fractions: Dictionary = {}
+## The staff's venue level for each bus (Config `kiosk`, ticket 56): the ceiling
+## the visitors' sliders turn down from.
+const VENUE_KEYS := {"Music": "music_level", "SFX": "effects_level"}
+
+
+func _init() -> void:
+	_rng.randomize()
 
 
 func _ready() -> void:
@@ -61,6 +101,8 @@ func _ready() -> void:
 		if index >= 0:
 			_default_db[bus] = AudioServer.get_bus_volume_db(index)
 			_fractions[bus] = 1.0
+			_apply_bus(bus)
+	Config.changed.connect(_on_config_changed)
 
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
@@ -68,6 +110,8 @@ func _ready() -> void:
 		player.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(player)
 		_voices.append(player)
+		_voice_sounds.append("")
+		_voice_started.append(0)
 
 	# Two music players rather than one, so a bed can fade out underneath the
 	# next one fading in. Cutting from menu to battle on a single player is a
@@ -109,17 +153,102 @@ func _exit_tree() -> void:
 ## `pitch_jitter` spreads repeated plays of the same file around their own pitch.
 ## Without it the laser — five shots a second, all identical — stops sounding
 ## like a gun and starts sounding like a fault.
-func play(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -> void:
-	var stream := _load(SFX_PATH % sound, sound)
+##
+## `pitch` sets the pitch outright, before the jitter: an event that should
+## *sound* different each time it happens (the ore carrier's armour ringing
+## higher as it weakens) passes it, where `pitch_jitter` only keeps repeats from
+## sounding identical.
+func play(sound: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0) -> void:
+	var takes := variants_of(sound)
+	if takes.is_empty():
+		# Warns once and caches the miss, as any missing file does.
+		_load(SFX_PATH % sound, sound)
+		return
+	var stream := _load(_pick_take(sound, takes), "")
 	if stream == null:
 		return
-	var player := _free_voice()
+	var index := _voice_for(sound)
+	var player := _voices[index]
+	player.stop()
 	player.stream = stream
 	player.volume_db = volume_db
-	player.pitch_scale = 1.0 if pitch_jitter <= 0.0 else randf_range(
+	player.pitch_scale = pitch if pitch_jitter <= 0.0 else pitch * _rng.randf_range(
 		1.0 - pitch_jitter, 1.0 + pitch_jitter
 	)
+	_voice_sounds[index] = sound
+	_plays += 1
+	_voice_started[index] = _plays
 	player.play()
+
+
+## The takes a sound has, as file paths: `name_1.wav` … `name_N.wav` when it has
+## numbered takes, else its single `name.wav`, else nothing. Found once.
+func variants_of(sound: String) -> PackedStringArray:
+	if _variants.has(sound):
+		return _variants[sound]
+	var takes: PackedStringArray = []
+	for take in range(1, MAX_VARIANTS + 1):
+		var path := SFX_PATH % ("%s_%d" % [sound, take])
+		if ResourceLoader.exists(path):
+			takes.append(path)
+	if takes.is_empty() and ResourceLoader.exists(SFX_PATH % sound):
+		takes.append(SFX_PATH % sound)
+	_variants[sound] = takes
+	return takes
+
+
+## Whether `play(sound)` would make a sound.
+func has_sound(sound: String) -> bool:
+	return not variants_of(sound).is_empty()
+
+
+## The take `play(sound)` used last, as a path; "" before the first play.
+func last_take(sound: String) -> String:
+	return _last_take.get(sound, "")
+
+
+## How many copies of a sound are playing right now.
+func playing_count(sound: String) -> int:
+	var count := 0
+	for i in _voices.size():
+		if _voices[i].playing and _voice_sounds[i] == sound:
+			count += 1
+	return count
+
+
+## Fix the random source, so a test hears the same picks every run.
+func seed_sounds(seed_value: int) -> void:
+	_rng.seed = seed_value
+
+
+## A take at random, never the one this sound played last time.
+func _pick_take(sound: String, takes: PackedStringArray) -> String:
+	var pick := takes[0]
+	if takes.size() > 1:
+		var last: String = _last_take.get(sound, "")
+		var choices: PackedStringArray = []
+		for take in takes:
+			if take != last:
+				choices.append(take)
+		pick = choices[_rng.randi_range(0, choices.size() - 1)]
+	_last_take[sound] = pick
+	return pick
+
+
+## The voice a new copy of `sound` goes to. Under the cap, any free voice (or
+## the oldest of all); at the cap, the oldest copy of this same sound restarts,
+## so one sound can never crowd the others out or stack into distortion.
+func _voice_for(sound: String) -> int:
+	var copies := 0
+	var oldest := -1
+	for i in _voices.size():
+		if _voices[i].playing and _voice_sounds[i] == sound:
+			copies += 1
+			if oldest < 0 or _voice_started[i] < _voice_started[oldest]:
+				oldest = i
+	if copies >= MAX_SAME:
+		return oldest
+	return _free_voice()
 
 
 ## Switch the music bed, cross-fading from whatever is playing.
@@ -163,8 +292,17 @@ func stop_music() -> void:
 
 ## Which bed belongs to a screen. One function so the router and the boot path
 ## can't disagree about it.
+##
+## Three beds (ticket 19): `battle` under the shooting; `learn`, the calmest,
+## under the screens a child reads on (the briefing's fact, the quiz, the space
+## facts); `menu` everywhere else (the attract screen, sign-in, results). The
+## briefing and the quiz share `learn`, so it plays on unbroken between them.
 func bed_for_scene(scene_path: String) -> String:
-	return "battle" if scene_path == SceneRouter.GAME else "menu"
+	if scene_path == SceneRouter.GAME:
+		return "battle"
+	if scene_path in [SceneRouter.BRIEFING, SceneRouter.QUIZ, SceneRouter.SPACE_FACTS]:
+		return "learn"
+	return "menu"
 
 
 func set_bus_volume(bus_name: String, volume_db: float) -> void:
@@ -173,20 +311,48 @@ func set_bus_volume(bus_name: String, volume_db: float) -> void:
 		AudioServer.set_bus_volume_db(index, volume_db)
 
 
-## Set a bus from the visitor's settings slider. `fraction` is of the tuned mix:
-## 1.0 puts the bus back exactly where `default_bus_layout.tres` has it, lower
-## turns it down, 0 silences it. There is deliberately no way *above* the mix —
-## a child at a kiosk in a shared hall does not get to make it louder.
+## Set a bus from the visitor's settings slider. `fraction` is of the venue
+## level staff set (`venue_level()`), which is itself a fraction of the tuned
+## mix in `default_bus_layout.tres`: 1.0 is the venue level, lower turns it
+## down, 0 silences it. There is deliberately no way *above* it — a child at a
+## kiosk in a shared hall does not get to make it louder.
 func set_volume_fraction(bus_name: String, fraction: float) -> void:
+	if AudioServer.get_bus_index(bus_name) < 0 or not _default_db.has(bus_name):
+		return
+	_fractions[bus_name] = clampf(fraction, 0.0, 1.0)
+	_apply_bus(bus_name)
+
+
+## The staff's level for a bus, 0–1 of the tuned mix; 1.0 for a bus staff
+## don't set.
+func venue_level(bus_name: String) -> float:
+	if not VENUE_KEYS.has(bus_name):
+		return 1.0
+	return clampf(Config.get_float("kiosk", VENUE_KEYS[bus_name]), 0.0, 1.0)
+
+
+## The bus's level as a fraction of the tuned mix: venue × visitor.
+func effective_fraction(bus_name: String) -> float:
+	return venue_level(bus_name) * volume_fraction(bus_name)
+
+
+func _apply_bus(bus_name: String) -> void:
 	var index := AudioServer.get_bus_index(bus_name)
 	if index < 0 or not _default_db.has(bus_name):
 		return
-	fraction = clampf(fraction, 0.0, 1.0)
-	_fractions[bus_name] = fraction
+	var level := effective_fraction(bus_name)
 	# linear_to_db(0) is -inf; muting the bus says the same thing without it.
-	AudioServer.set_bus_mute(index, fraction <= 0.0)
-	if fraction > 0.0:
-		AudioServer.set_bus_volume_db(index, _default_db[bus_name] + linear_to_db(fraction))
+	AudioServer.set_bus_mute(index, level <= 0.0)
+	if level > 0.0:
+		AudioServer.set_bus_volume_db(index, _default_db[bus_name] + linear_to_db(level))
+
+
+func _on_config_changed(section: String, key: String) -> void:
+	if section != "kiosk":
+		return
+	for bus in VENUE_KEYS:
+		if VENUE_KEYS[bus] == key:
+			_apply_bus(bus)
 
 
 func volume_fraction(bus_name: String) -> float:
@@ -196,15 +362,23 @@ func volume_fraction(bus_name: String) -> float:
 ## Everything off, from the settings panel. On Master, so it silences music and
 ## effects together without touching where either slider sits.
 func set_muted(muted: bool) -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), muted)
+	var bus := AudioServer.get_bus_index("Master")
+	if AudioServer.is_bus_mute(bus) == muted:
+		return
+	AudioServer.set_bus_mute(bus, muted)
+	muted_changed.emit(muted)
+
+
+func toggle_muted() -> void:
+	set_muted(not is_muted())
 
 
 func is_muted() -> bool:
 	return AudioServer.is_bus_mute(AudioServer.get_bus_index("Master"))
 
 
-## Back to the tuned mix, sound on. `IdleWatch` calls this on its reset, so the
-## next child does not walk up to a kiosk the last one left silent.
+## Back to the venue level, sound on. `IdleWatch` calls this on its reset, so
+## the next child does not walk up to a kiosk the last one left silent.
 func reset_to_defaults() -> void:
 	for bus in _default_db:
 		set_volume_fraction(bus, 1.0)
@@ -222,18 +396,20 @@ func _start_boot_music() -> void:
 ## When every voice is busy the oldest is stolen rather than the sound being
 ## dropped. On a screen full of explosions a missing explosion is more obvious
 ## than a truncated one.
-func _free_voice() -> AudioStreamPlayer:
+func _free_voice() -> int:
 	for i in _voices.size():
 		var index := (_next_voice + i) % _voices.size()
 		if not _voices[index].playing:
 			_next_voice = (index + 1) % _voices.size()
-			return _voices[index]
-	var stolen := _voices[_next_voice]
+			return index
+	var stolen := _next_voice
 	_next_voice = (_next_voice + 1) % _voices.size()
 	return stolen
 
 
 func _load(path: String, key: String) -> AudioStream:
+	if key.is_empty():
+		key = path
 	if _cache.has(key):
 		return _cache[key]
 	var stream: AudioStream = null
@@ -250,10 +426,11 @@ func _load(path: String, key: String) -> AudioStream:
 
 ## Make an imported WAV loop, in code rather than through import settings.
 ##
-## The loop points are a property of the `.wav`'s `.import` file, which is
-## generated by the editor and easy to lose in a reimport; setting them here
-## means a replacement music file loops correctly the moment it is dropped in,
-## with no import options to remember.
+## A file that carries its own loop points (a `smpl` chunk, which
+## `tools/prepare_audio.py` writes: the intro plays once, then the body loops
+## from a beat-matched point) is imported looping already and left alone.
+## Anything else loops whole, set here rather than through the `.import` file,
+## which is easy to lose in a reimport, so a dropped-in file just works.
 func _loop_forever(stream: AudioStream) -> void:
 	var wav := stream as AudioStreamWAV
 	if wav == null:

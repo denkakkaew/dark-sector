@@ -2,7 +2,7 @@ extends Control
 ## The living space backdrop behind the briefing and the quiz: Earth held well
 ## back, with alien ships patrolling across it.
 ##
-## Both screens are text screens first — the fact card is the whole point of the
+## Both screens are text screens first — the fact card is the point of the
 ## briefing, and a misread question is a wasted energy bar — so everything here
 ## is deliberately faint and slow. The opacities below are the knobs to reach for
 ## if it ever competes with the words in front of it.
@@ -33,8 +33,8 @@ const ALIEN := preload("res://assets/backdrop/alien_ship_side.png")
 @export var bob_amplitude: float = 9.0
 @export var bob_rate: float = 0.5
 ## A dark outline around each ship, in texels of the sprite. Off (0) behind the
-## briefing and the quiz, where the ships are faint scenery; the title turns it
-## on, so its full-strength ships keep their shape over a bright still.
+## quiz, where the ships are faint scenery; the title and the briefing turn it
+## on, so their full-strength ships keep their shape over a bright still.
 @export_range(0.0, 16.0) var ship_outline: float = 0.0
 
 const OUTLINE := preload("res://assets/shaders/sprite_outline.gdshader")

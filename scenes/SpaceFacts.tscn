@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/DestinationBackdrop.gd" id="2"]
 [ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="3"]
 
-; Same scrim as the fact card: the photograph is scenery, the card is the point.
+; The photograph is scenery, the card is the point.
 [sub_resource type="Gradient" id="Gradient_scrim"]
 offsets = PackedFloat32Array(0, 0.42, 1)
 colors = PackedColorArray(0.02, 0.025, 0.05, 0, 0.02, 0.025, 0.05, 0.45, 0.02, 0.025, 0.05, 0.82)
@@ -15,7 +15,7 @@ width = 8
 height = 128
 fill_to = Vector2(0, 1)
 
-; The fact card's own card. Its border takes the destination's accent at runtime.
+; The fact card. Its border takes the destination's accent at runtime.
 [sub_resource type="StyleBoxFlat" id="StyleBox_fact"]
 content_margin_left = 40.0
 content_margin_top = 24.0

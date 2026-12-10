@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The gold stars on the keyboard frame's rim, after the sign-in reference. -->
+  <path d="M16 2.5 L19.9 11.2 L29.3 12.1 L22.2 18.4 L24.3 27.7 L16 22.9 L7.7 27.7 L9.8 18.4 L2.7 12.1 L12.1 11.2 Z"
+        fill="#ffcf1f" stroke="#e8840c" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M16 7.5 L18.2 12.6" stroke="#fff3b0" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

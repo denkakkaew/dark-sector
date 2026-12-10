@@ -1,0 +1,90 @@
+# Names the sign-in screen refuses (ticket 51).
+#
+# DRAFT for the client to review: add, remove or move words freely; no code
+# changes are needed. Staff can also add words at the kiosk, without a new
+# build, in %APPDATA%\Godot\app_userdata\Dark Sector\blocked_names.txt (same
+# format); those are added to this list.
+#
+# Before matching, names and words are both simplified the same way: lower
+# case, spaces / punctuation / emoji removed, look-alike digits read as letters
+# (0=o 1=i 3=e 4=a 5=s 7=t @=a $=s !=i), Thai tone marks removed, and repeated
+# letters collapsed. So "F u c k", "fuuuck" and "ค ว ย" are caught by one entry.
+#
+# [anywhere]  blocked anywhere inside a name. Use for words that are never
+#             part of an innocent name.
+# [whole]     blocked only as the whole name or as one word of it. Use for short
+#             words that hide inside ordinary names ("ass" in "Cassie").
+# [allow]     never blocked: removed from a name before the [anywhere] check.
+#             For an innocent word that happens to contain a blocked one.
+# Lines starting with # are comments.
+
+[anywhere]
+fuck
+shit
+bitch
+bastard
+whore
+slut
+twat
+wank
+penis
+vagina
+pussy
+retard
+nigger
+nigga
+faggot
+motherfucker
+asshole
+dildo
+hitler
+nazi
+ควย
+เหี้ย
+เย็ด
+สัส
+แตด
+ระยำ
+ส้นตีน
+ชาติหมา
+อีดอก
+ดอกทอง
+อีตัว
+ไอ้เวร
+ปัญญาอ่อน
+ตุ๊ด
+นิโกร
+หน้าหี
+ไอ้สัตว์
+อีสัตว์
+
+[whole]
+# Inside other words in names: "porn" in Pornchai, "จู" in จูน once tone marks
+# are dropped, "ราน" in ร้าน.
+porn
+ร่าน
+จู๋
+ass
+arse
+cunt
+dick
+cock
+fag
+cum
+sex
+rape
+tit
+tits
+piss
+crap
+damn
+hell
+หี
+หำ
+แรด
+กะหรี่
+สัตว์
+เวร
+
+[allow]
+เหี่ยว

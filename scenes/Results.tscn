@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/Results.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="3"]
 
 ; The board sits on its own dark plate. It is the densest text in the game — six
 ; columns of small numbers — and it is the one screen that cannot afford Earth
@@ -49,6 +50,8 @@ theme_override_constants/separation = 10
 [node name="Heading" type="Label" parent="Layout/Column"]
 theme_override_font_sizes/font_size = 38
 theme_override_colors/font_color = Color(1, 0.87, 0.35, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 6
 text = "🏆  ทำเนียบผู้พิทักษ์"
 horizontal_alignment = 1
 
@@ -77,21 +80,27 @@ theme_override_colors/font_color = Color(0.92, 0.95, 1, 1)
 text = "คะแนนของคุณ: 0"
 horizontal_alignment = 1
 
+; The menu's pills, so the buttons have solid bodies under venue glare (ticket 13);
+; the engine default's translucent grey all but vanished over the backdrop.
 [node name="Buttons" type="HBoxContainer" parent="Layout/Column"]
+theme = ExtResource("3")
 alignment = 1
 theme_override_constants/separation = 24
 
 [node name="PlayAgainButton" type="Button" parent="Layout/Column/Buttons"]
 custom_minimum_size = Vector2(260, 74)
+theme_type_variation = &"GoldPill"
 theme_override_font_sizes/font_size = 26
 text = "↻  เล่นอีกครั้ง"
 
 [node name="SignOutButton" type="Button" parent="Layout/Column/Buttons"]
 custom_minimum_size = Vector2(240, 74)
+theme_type_variation = &"MenuPill"
 theme_override_font_sizes/font_size = 26
 text = "⎋  ออกจากระบบ"
 
 [node name="TitleButton" type="Button" parent="Layout/Column/Buttons"]
 custom_minimum_size = Vector2(240, 74)
+theme_type_variation = &"MenuPill"
 theme_override_font_sizes/font_size = 26
 text = "⌂  หน้าแรก"

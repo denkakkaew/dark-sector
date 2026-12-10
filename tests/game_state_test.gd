@@ -234,34 +234,141 @@ func test_the_drawn_quiz_variant_is_what_both_screens_read() -> void:
 		)
 
 
-func test_a_scene_replayed_never_opens_on_the_fact_it_just_taught() -> void:
-	# The kiosk case: the same child presses Play again straight away, and the
-	# memory of the last draw deliberately outlives `reset_campaign()`.
+func test_a_scene_deals_all_its_facts_before_repeating_one() -> void:
+	# Ticket 17: the kiosk case. The same child plays five runs in a row and every
+	# scene teaches five different facts, even though each run resets.
 	var state := _make_state()
+	state.seed_quiz_draw(7)
+	for scene_index in range(1, CampaignData.count() + 1):
+		state.scene_index = scene_index
+		var seen := {}
+		for run in CampaignData.quiz_count(scene_index):
+			state.reset_campaign()
+			state.scene_index = scene_index
+			seen[state.roll_quiz_variant()] = true
+		assert_int(seen.size()).override_failure_message(
+			"scene %d repeated a fact before dealing them all" % scene_index
+		).is_equal(CampaignData.quiz_count(scene_index))
 
-	var previous: int = state.roll_quiz_variant()
-	for run in 20:
-		state.reset_campaign()
-		var drawn: int = state.roll_quiz_variant()
-		assert_int(drawn).is_not_equal(previous)
-		previous = drawn
+
+func test_a_fact_is_never_shown_twice_in_a_row() -> void:
+	# Including across the join between one deck and the next.
+	for seed_value in range(1, 41):
+		var state := _make_state()
+		state.seed_quiz_draw(seed_value)
+		var previous := -1
+		for draw in 30:
+			var drawn: int = state.roll_quiz_variant()
+			assert_int(drawn).is_not_equal(previous)
+			previous = drawn
 
 
-func test_each_scene_remembers_its_own_last_draw() -> void:
-	# Scene 2's pool has nothing to do with scene 1's, so avoiding a repeat must
-	# be tracked per scene rather than as one "last variant".
+func test_each_scene_keeps_its_own_deck() -> void:
 	var state := _make_state()
-
+	state.seed_quiz_draw(3)
 	state.scene_index = 1
-	var first_scene_draw: int = state.roll_quiz_variant()
+	var first: int = state.roll_quiz_variant()
 	state.scene_index = 2
-	state.roll_quiz_variant()
-
-	# Back to scene 1: still avoiding scene 1's own last fact, not scene 2's.
+	for draw in 7:
+		state.roll_quiz_variant()
+	# Scene 2's draws did not use up scene 1's deck.
 	state.scene_index = 1
-	for roll in 20:
-		assert_int(state.roll_quiz_variant()).is_not_equal(first_scene_draw)
-		first_scene_draw = state.quiz_variant
+	var rest := {first: true}
+	for draw in CampaignData.quiz_count(1) - 1:
+		rest[state.roll_quiz_variant()] = true
+	assert_int(rest.size()).is_equal(CampaignData.quiz_count(1))
+
+
+func test_the_same_seed_replays_the_same_session() -> void:
+	var sessions := []
+	for attempt in 2:
+		var state := _make_state()
+		state.seed_quiz_draw(1234)
+		sessions.append(_session(state, 3))
+	assert_array(sessions[0]).is_equal(sessions[1])
+	var other := _make_state()
+	other.seed_quiz_draw(4321)
+	assert_array(_session(other, 3)).is_not_equal(sessions[0])
+
+
+func test_repeated_sessions_vary_and_every_draw_is_valid() -> void:
+	# Ticket 17's acceptance: repeated test sessions show varied question
+	# sequences while every selected question stays valid.
+	var state := _make_state()
+	state.seed_quiz_draw(20261210)
+	var sequences := {}
+	for session in 20:
+		state.reset_campaign()
+		var sequence := []
+		for scene_index in range(1, CampaignData.count() + 1):
+			state.scene_index = scene_index
+			var drawn: int = state.roll_quiz_variant()
+			assert_int(drawn).is_between(0, CampaignData.quiz_count(scene_index) - 1)
+			_assert_valid_entry(state, scene_index, drawn)
+			sequence.append(drawn)
+		sequences[str(sequence)] = true
+	assert_int(sequences.size()).override_failure_message(
+		"20 sessions drew only %d different sequences" % sequences.size()
+	).is_greater(10)
+
+
+func test_the_answers_are_shuffled_but_the_right_one_stays_right() -> void:
+	var state := _make_state()
+	state.seed_quiz_draw(99)
+	var right_slots := {}
+	for draw in 60:
+		state.scene_index = 1 + draw % CampaignData.count()
+		var drawn: int = state.roll_quiz_variant()
+		_assert_valid_entry(state, state.scene_index, drawn)
+		right_slots[state.quiz_entry()["correct"]] = true
+	# Over many draws the right answer turns up in every slot.
+	assert_int(right_slots.size()).is_equal(3)
+
+
+func test_an_undealt_entry_is_shown_as_authored() -> void:
+	# A screen or test that sets the variant by hand gets the authored order
+	# rather than another entry's shuffle.
+	var state := _make_state()
+	state.scene_index = 2
+	state.quiz_variant = 3
+	state.quiz_answer_order = PackedInt32Array([2, 0])
+	assert_dict(state.quiz_entry()).is_equal(CampaignData.quiz(2, 3))
+	state.quiz_answer_order = PackedInt32Array()
+	assert_dict(state.quiz_entry()).is_equal(CampaignData.quiz(2, 3))
+
+
+func test_the_dev_seed_is_for_debug_builds_only() -> void:
+	assert_int(GameStateScript.dev_quiz_seed(0, true)).is_equal(0)
+	assert_int(GameStateScript.dev_quiz_seed(42, true)).is_equal(42)
+	assert_int(GameStateScript.dev_quiz_seed(42, false)).override_failure_message(
+		"a release kiosk must draw at random whatever the config says").is_equal(0)
+
+
+## Three runs through every scene: each draw's variant and answer order.
+func _session(state: Node, runs: int) -> Array:
+	var out := []
+	for run in runs:
+		state.reset_campaign()
+		for scene_index in range(1, CampaignData.count() + 1):
+			state.scene_index = scene_index
+			out.append([state.roll_quiz_variant(), Array(state.quiz_answer_order)])
+	return out
+
+
+## The shown entry is the authored one with its answers reordered: same fact and
+## question, the same three answers, and `correct` on the authored right answer.
+func _assert_valid_entry(state: Node, scene_index: int, variant: int) -> void:
+	var authored := CampaignData.quiz(scene_index, variant)
+	var shown: Dictionary = state.quiz_entry()
+	assert_str(shown["fact"]).is_equal(authored["fact"])
+	assert_str(shown["question"]).is_equal(authored["question"])
+	var sorted_shown: Array = shown["answers"].duplicate()
+	var sorted_authored: Array = authored["answers"].duplicate()
+	sorted_shown.sort()
+	sorted_authored.sort()
+	assert_array(sorted_shown).is_equal(sorted_authored)
+	assert_str(shown["answers"][shown["correct"]]) \
+		.is_equal(authored["answers"][authored["correct"]])
 
 
 func test_resetting_a_campaign_starts_from_a_defined_variant() -> void:
@@ -271,3 +378,115 @@ func test_resetting_a_campaign_starts_from_a_defined_variant() -> void:
 
 	state.reset_campaign()
 	assert_int(state.quiz_variant).is_equal(0)
+	assert_int(state.quiz_answer_order.size()).is_equal(0)
+
+
+# ---- Items (tickets 25-27, 43) -----------------------------------------------------
+
+func after_test() -> void:
+	Config.reset_to_defaults()
+
+
+func test_every_scene_starts_with_the_set_charges_and_nothing_carries_over() -> void:
+	var state := _make_state()
+	assert_int(state.items["shield"]).is_equal(Config.get_int("items", "shield_charges"))
+	assert_int(state.items["boost"]).is_equal(Config.get_int("items", "boost_charges"))
+	assert_int(state.items["nuke"]).is_equal(Config.get_int("items", "nuke_charges"))
+	state.use_item("nuke")
+	state.use_item("shield")
+	state.start_scene(2)
+	assert_int(state.items["nuke"]).is_equal(Config.get_int("items", "nuke_charges"))
+	assert_int(state.items["shield"]).is_equal(Config.get_int("items", "shield_charges"))
+
+
+func test_using_an_item_spends_a_charge_and_stops_at_none() -> void:
+	var state := _make_state()
+	var changes := [0]
+	state.items_changed.connect(func() -> void: changes[0] += 1)
+	assert_bool(state.use_item("nuke")).is_true()
+	assert_int(state.items["nuke"]).is_equal(0)
+	assert_bool(state.use_item("nuke")).is_false()
+	assert_int(changes[0]).is_equal(1)
+
+
+func test_one_shield_at_a_time_and_it_runs_for_its_seconds_of_game_time() -> void:
+	var state := _make_state()
+	assert_bool(state.use_item("shield")).is_true()
+	assert_bool(state.is_shielded()).is_true()
+	# A second tap while it is up does nothing and costs nothing.
+	assert_bool(state.use_item("shield")).is_false()
+	assert_int(state.items["shield"]).is_equal(Config.get_int("items", "shield_charges") - 1)
+	state.tick(Config.get_float("items", "shield_seconds") - 0.5)
+	assert_bool(state.is_shielded()).is_true()
+	state.tick(1.0)
+	assert_bool(state.is_shielded()).is_false()
+
+
+func test_a_leak_under_the_shield_costs_no_energy() -> void:
+	var state := _make_state()
+	var blocked := [0]
+	state.leak_blocked.connect(func() -> void: blocked[0] += 1)
+	state.use_item("shield")
+	assert_float(state.take_damage()).is_equal(0.0)
+	assert_float(state.energy).is_equal(state.MAX_ENERGY)
+	assert_int(blocked[0]).is_equal(1)
+	state.tick(Config.get_float("items", "shield_seconds") + 0.1)
+	assert_float(state.take_damage()).is_equal(state.LEAK_DAMAGE)
+	assert_float(state.energy).is_equal(state.MAX_ENERGY - state.LEAK_DAMAGE)
+
+
+func test_boost_runs_and_ends_with_a_signal() -> void:
+	var state := _make_state()
+	var events: Array = []
+	state.item_effect_changed.connect(func(kind: String, active: bool) -> void: events.append([kind, active]))
+	state.use_item("boost")
+	state.tick(Config.get_float("items", "boost_seconds") + 0.1)
+	assert_array(events).is_equal([["boost", true], ["boost", false]])
+
+
+# ---- Combo (ticket 28) -------------------------------------------------------------
+
+func test_kills_close_together_build_a_combo() -> void:
+	var state := _make_state()
+	for n in 4:
+		state.register_kill()
+		state.tick(0.5)
+	assert_int(state.combo).is_equal(4)
+
+
+func test_a_gap_longer_than_the_window_resets_the_combo() -> void:
+	var state := _make_state()
+	state.register_kill()
+	state.register_kill()
+	state.tick(Config.get_float("combo", "window_seconds") + 0.1)
+	assert_int(state.combo).is_equal(0)
+	state.register_kill()
+	assert_int(state.combo).is_equal(1)
+
+
+func test_a_leak_breaks_the_combo() -> void:
+	var state := _make_state()
+	state.register_kill()
+	state.register_kill()
+	state.take_damage()
+	assert_int(state.combo).is_equal(0)
+
+
+func test_a_milestone_pays_its_bonus_exactly_once() -> void:
+	var state := _make_state()
+	var milestones: Array = []
+	state.combo_milestone.connect(func(combo: int, bonus: int) -> void: milestones.append([combo, bonus]))
+	var every := Config.get_int("combo", "milestone_every")
+	for n in every:
+		state.register_kill()
+	var bonus := Config.get_int("combo", "bonus_per_step") * every
+	assert_array(milestones).is_equal([[every, bonus]])
+	assert_int(state.score).is_equal(bonus)
+
+
+func test_the_combo_is_capped() -> void:
+	var state := _make_state()
+	Config.set_value("combo", "bonus_per_step", 0)
+	for n in state.COMBO_CAP + 20:
+		state.register_kill()
+	assert_int(state.combo).is_equal(state.COMBO_CAP)

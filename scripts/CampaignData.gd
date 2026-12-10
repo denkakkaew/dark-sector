@@ -10,9 +10,14 @@ extends RefCounted
 ## in from `planning/STORYBOARD.md` so Phases 6–7 are wiring rather than writing.
 ##
 ## Each scene carries a **pool** of quiz variants rather than a single question,
-## and one is drawn per scene per run (see `random_quiz_variant()`). A kiosk gets
-## played over and over by the same kids, and a fact they have already been shown
-## teaches nothing the second time.
+## and one is dealt per scene per run (see `GameState.roll_quiz_variant()`, which
+## deals each scene's pool as a shuffled deck and shuffles the answers too). A
+## kiosk gets played over and over by the same kids, and a fact they have already
+## been shown teaches nothing the second time.
+##
+## The bank was audited against NASA pages for tracker ticket 16; the inventory,
+## the sources and every wording change are in the tracker workbook's
+## "Question Bank" sheet. Change a fact there and here together.
 ##
 ## Scene indices are **1-based** everywhere (ด่าน 1·ISS … ด่าน 4·โลก) to
 ## match the HUD; use `scene()` / `wave()` rather than indexing `SCENES` directly.
@@ -42,18 +47,33 @@ const MODE_SWOOP: int = 3
 ##   sit in a scene forever. One flat minute for every scene — the later waves
 ##   are longer, but they are also faster, so they do not need more clock.
 ##
+## The briefing (one screen: story, fact, objectives, tip) also reads:
+##
+## - `objectives` — exactly three short lines for its YOUR OBJECTIVES panel.
+##   They must describe this scene's real battle, never a feature the game does
+##   not have: the wave, ships getting through, the energy bar, the flight modes
+##   `mode_weights` brings in, Mars' `ore_carriers`.
+## - `tip` — one line along the bottom of the briefing, held to the same rule.
+## - `illustration` — the picture under the DID YOU KNOW? fact: a painting of the
+##   destination itself (Earth from orbit, the Moon, Mars, the night city). Not
+##   `look.photo`, which for the Moon is only a sky of stars.
+##
 ## `quiz` is the scene's pool of teaching moments — one is drawn per run and the
-## fact card and the quiz screen both read that same one, so the question is
+## briefing's fact card and the quiz screen both read that same one, so the question is
 ## always about the fact the player was just shown. Each entry is self-contained:
 ##
-## - `fact` — the fact card screen's "รู้หรือไม่?". True, and short enough to read
+## - `fact` — the briefing's "รู้หรือไม่?" card. True, and short enough to read
 ##   at a glance; the card is sized for roughly the length of the ones here.
+##   Thai has no spaces between words, so lines wrap where ICU's dictionary finds
+##   a word break, and a name it doesn't know (โอลิมปัส) or a compound
+##   (ผู้พิทักษ์) can split mid-word. A `\u2060` (word joiner) between its
+##   syllables holds it together; it draws as nothing.
 ## - `question` / `answers` / `correct` — three big touch buttons and the index of
 ##   the right one. The correct index is varied deliberately across the pool: kids
 ##   spot "it's always the first one" long before they learn any astronomy.
 ##
 ## `accent` is the scene's signature colour, from the storyboard's per-scene
-## palette. The briefing, fact card and quiz tint themselves with it so the four missions
+## palette. The briefing and quiz tint themselves with it so the four missions
 ## read as different places before any real art exists; the `look` block below
 ## keeps the battle in step with them.
 ##
@@ -82,9 +102,16 @@ const SCENES: Array = [
 		"title": "สถานีอวกาศ ISS — เผชิญหน้าครั้งแรก",
 		"accent": Color(0.24, 0.55, 0.9),
 		"story": "ยานสอดแนมต่างดาวกำลังบุกสถานีอวกาศนานาชาติ — ประจำป้อมปืนเดี๋ยวนี้!",
+		"objectives": [
+			"ยิงยานสอดแนมต่างดาวให้ตก",
+			"อย่าให้ยานลำไหนหลุดถึงสถานี ISS",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "เล็งให้ตรงแล้วค่อยยิง ยานทุกลำที่ยิงตกได้คะแนน!",
+		"illustration": "res://assets/backdrop/space_earth.png",
 		"quiz": [
 			{
-				"fact": "สถานีอวกาศ ISS โคจรสูงราว 400 กม. เหนือพื้นโลก ด้วยความเร็วราว 28,000 กม./ชม. นักบินอวกาศบนสถานีจึงเห็นดวงอาทิตย์ขึ้นถึง 16 ครั้งต่อวัน!",
+				"fact": "สถานีอวกาศ ISS โคจรสูงราว 400 กม. เหนือพื้นโลก ด้วยความเร็วราว 28,000 กม./\u2060ชม. นักบินอวกาศบนสถานีจึงเห็นดวงอาทิตย์ขึ้นถึง 16 ครั้งต่อวัน!",
 				"question": "นักบินอวกาศบน ISS เห็นดวงอาทิตย์ขึ้นวันละกี่ครั้ง?",
 				"answers": ["1 ครั้ง", "16 ครั้ง", "100 ครั้ง"],
 				"correct": 1,
@@ -96,7 +123,7 @@ const SCENES: Array = [
 				"correct": 2,
 			},
 			{
-				"fact": "ISS ใช้พลังงานจากแสงอาทิตย์ล้วน ๆ ปีกแผงโซลาร์เซลล์ยักษ์ทั้งแปดแผงเปลี่ยนแสงเป็นไฟฟ้าทั้งหมดที่สถานีต้องใช้",
+				"fact": "ISS ใช้พลังงานจากแสงอาทิตย์ล้วน ๆ ปีกแผงโซลาร์เซลล์ยักษ์แปดแผงเปลี่ยนแสงเป็นไฟฟ้าส่วนใหญ่ที่สถานีต้องใช้",
 				"question": "ISS ได้ไฟฟ้ามาจากไหน?",
 				"answers": ["จากแผงโซลาร์เซลล์ยักษ์", "จากสายไฟยาวมากที่ต่อลงมาจากโลก", "จากเครื่องยนต์น้ำมัน"],
 				"correct": 0,
@@ -148,7 +175,14 @@ const SCENES: Array = [
 		"name": "ดวงจันทร์",
 		"title": "ดวงจันทร์ — ฐานทัพหน้า",
 		"accent": Color(0.62, 0.66, 0.72),
-		"story": "มนุษย์ต่างดาวกำลังสร้างฐานลับอยู่ด้านไกลของดวงจันทร์ สกัดยานลงจอดให้ได้!",
+		"story": "มนุษย์ต่างดาวกำลังสร้างฐานลับอยู่ด้านไกลของดวงจันทร์ สกัดยานลงจอดให้\u2060ได้!",
+		"objectives": [
+			"สกัดยานลงจอดของต่างดาว",
+			"ระวังยานที่บินฉากไปด้านข้าง",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "ยานบางลำบินฉากไปข้าง ๆ เล็งดักทางที่มันกำลังจะไป",
+		"illustration": "res://assets/backdrop/moon_surface.png",
 		"quiz": [
 			{
 				"fact": "ดวงจันทร์อยู่ห่างจากโลก 384,400 กม. และมีแรงโน้มถ่วงเพียง 1 ใน 6 ของโลก แถมเรายังเห็นด้านเดิมของมันเสมอ!",
@@ -165,7 +199,7 @@ const SCENES: Array = [
 			{
 				"fact": "ดวงจันทร์หมุนรอบตัวเองหนึ่งรอบพอดีกับที่โคจรรอบโลกหนึ่งรอบ หน้าเดิมจึงหันมาทางเราเสมอ ไม่มีใครเห็นด้านไกลของมันเลยจนถึงปี 1959!",
 				"question": "ทำไมเราถึงเห็นดวงจันทร์ด้านเดิมเสมอ?",
-				"answers": ["เพราะมันอยู่นิ่ง ไม่หมุนเลย", "เพราะมันหมุนรอบตัวเองหนึ่งรอบต่อการโคจรรอบโลกหนึ่งรอบ", "เพราะอีกด้านหนึ่งมองไม่เห็น"],
+				"answers": ["เพราะมันอยู่นิ่ง ไม่หมุนรอบตัว\u2060เองเลย", "เพราะมันหมุนรอบตัว\u2060เองพอดีกับรอบที่โคจร", "เพราะอีกด้านหนึ่งมืดจนมองไม่เห็น"],
 				"correct": 1,
 			},
 			{
@@ -222,10 +256,17 @@ const SCENES: Array = [
 		"name": "ดาวอังคาร",
 		"title": "ดาวอังคาร — ศึกชิงแร่",
 		"accent": Color(0.82, 0.38, 0.2),
-		"story": "โดรนต่างดาวกำลังขโมยแร่จากดาวอังคารไปเป็นเชื้อเพลิงให้กองยาน สกัดยานขนแร่ให้ได้!",
+		"story": "โดรนต่างดาวกำลังขโมยแร่จากดาวอังคารไปเป็นเชื้อเพลิงให้กองยาน สกัดยานขนแร่ให้\u2060ได้!",
+		"objectives": [
+			"หยุดยานขนแร่หุ้มเกราะทั้ง 3 ลำ",
+			"ตามยิงยานที่บินส่ายไปมา",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "ยานขนแร่บินช้าแต่หุ้มเกราะ ยิง 3 นัดจึงตก และได้คะแนนสูง!",
+		"illustration": "res://assets/backdrop/mars_surface.png",
 		"quiz": [
 			{
-				"fact": "ดาวอังคารมีสีแดงเพราะสนิมเหล็กในดิน และยังมีภูเขาไฟที่สูงที่สุดในระบบสุริยะชื่อ โอลิมปัส มอนส์",
+				"fact": "ดาวอังคารมีสีแดงเพราะสนิมเหล็กในดิน และยังมีภูเขาไฟที่สูงที่สุดในระบบสุริยะชื่อ โอ\u2060ลิม\u2060ปัส มอนส์",
 				"question": "ทำไมดาวอังคารถึงดูเป็นสีแดง?",
 				"answers": ["เพราะดินเต็มไปด้วยสนิมเหล็ก", "เพราะมันร้อนมาก", "เพราะมนุษย์ต่างดาวทาสีไว้"],
 				"correct": 0,
@@ -237,8 +278,8 @@ const SCENES: Array = [
 				"correct": 1,
 			},
 			{
-				"fact": "โอลิมปัส มอนส์ บนดาวอังคารคือภูเขาไฟที่สูงที่สุดในระบบสุริยะ สูงราวสามเท่าของยอดเขาเอเวอเรสต์",
-				"question": "โอลิมปัส มอนส์ สูงเทียบกับยอดเขาเอเวอเรสต์อย่างไร?",
+				"fact": "โอ\u2060ลิม\u2060ปัส มอนส์ บนดาวอังคารคือภูเขาไฟที่สูงที่สุดในระบบสุริยะ สูงราวสามเท่าของยอดเขาเอเวอเรสต์",
+				"question": "โอ\u2060ลิม\u2060ปัส มอนส์ สูงเทียบกับยอดเขาเอเวอเรสต์อย่างไร?",
 				"answers": ["สูงกว่าราวสามเท่า", "สูงแค่ครึ่งเดียว", "สูงเท่ากันพอดี"],
 				"correct": 0,
 			},
@@ -270,6 +311,9 @@ const SCENES: Array = [
 			# the horizon rather than framing it in a darker band.
 			"space": Color(0.4, 0.21, 0.16),
 			"ambient": Color(0.34, 0.2, 0.16),
+			# The ships' venue rim (ticket 13): dark here, because a pale edge
+			# against this bright sky and sand would blur the silhouette.
+			"rim": Color(0.12, 0.04, 0.08),
 			"sun": {"color": Color(1, 0.85, 0.68), "energy": 0.7},
 			"fill": {"color": Color(1, 0.66, 0.5), "energy": 0.4},
 			# The orange sky is the one painted thing left; the colony, the rig,
@@ -300,7 +344,14 @@ const SCENES: Array = [
 		"name": "โลก",
 		"title": "วงโคจรโลก — ด่านสุดท้าย",
 		"accent": Color(0.86, 0.24, 0.28),
-		"story": "ถึงเวลาแล้ว กองทัพต่างดาวมาถึงโลกของเรา ตั้งรับให้อยู่นะ ผู้พิทักษ์!",
+		"story": "ถึงเวลาแล้ว กองทัพต่างดาวมาถึงโลกของเรา ตั้งรับให้อยู่\u2060นะ ผู้\u2060พิทักษ์!",
+		"objectives": [
+			"ยิงกองทัพต่างดาวที่บุกมาถึงโลก",
+			"ระวังยานที่โฉบดิ่งลงมาหา",
+			"รักษาแถบพลังงานไว้ อย่าให้หมด",
+		],
+		"tip": "ยานมาเร็วและเยอะ ยิงลำที่ใกล้ที่สุดก่อน",
+		"illustration": "res://assets/backdrop/earth_city.png",
 		"quiz": [
 			{
 				"fact": "ชั้นบรรยากาศและสนามแม่เหล็กของโลกคอยปกป้องเราจากรังสีในอวกาศอยู่ทุกวัน",
@@ -327,7 +378,7 @@ const SCENES: Array = [
 				"correct": 0,
 			},
 			{
-				"fact": "โลกกำลังวิ่งรอบดวงอาทิตย์ด้วยความเร็วราว 107,000 กม./ชม. พาทุกคนที่ยืนอยู่บนนั้นไปด้วยกันหมด",
+				"fact": "โลกกำลังวิ่งรอบดวงอาทิตย์ด้วยความเร็วราว 107,000 กม./\u2060ชม. พาทุกคนที่ยืนอยู่บนนั้นไปด้วยกันหมด",
 				"question": "โลกโคจรรอบดวงอาทิตย์เร็วแค่ไหน?",
 				"answers": ["อยู่นิ่ง ๆ ไม่ได้เคลื่อนที่", "ราว 100 กม./ชม. เท่ารถยนต์", "ราว 100,000 กม./ชม."],
 				"correct": 2,
@@ -411,9 +462,67 @@ static func wave(index: int) -> Dictionary:
 	return scene(index)["wave"]
 
 
+## The battle a scene actually fights (tickets 40-42): its authored `wave` table
+## with Config's `waves` settings and the difficulty's scale applied.
+##   count      — aliens in the scene, at least one per wave
+##   interval   — seconds between aliens (faster on HARD)
+##   speed      — how fast they fly (faster on HARD)
+##   time_limit — the scene's clock
+##   waves      — how many ships each wave sends, summing to `count`
+##   ore_carriers, mode_weights — as authored (carriers scaled with the count)
+## Read once at the start of a scene, so a staff change applies from the next.
+static func battle_plan(index: int, difficulty_scale: float = 1.0) -> Dictionary:
+	var table := wave(index)
+	var waves := Config.get_int("waves", "waves_per_scene")
+	var count := maxi(waves, roundi(float(table["count"]) * Config.get_float("waves", "alien_count")))
+	var carriers: int = table["ore_carriers"]
+	if carriers > 0:
+		carriers = maxi(1, roundi(float(carriers) * count / float(table["count"])))
+	return {
+		"count": count,
+		"interval": float(table["interval"]) * Config.get_float("waves", "spawn_interval") / difficulty_scale,
+		"speed": float(table["speed"]) * Config.get_float("waves", "alien_speed") * difficulty_scale,
+		"time_limit": Config.get_float("waves", "time_limit_seconds"),
+		"waves": wave_sizes(count, waves),
+		"ore_carriers": carriers,
+		"mode_weights": table["mode_weights"],
+	}
+
+
+## `count` ships split into `waves` as evenly as possible, the bigger waves
+## first: 10 in 3 is [4, 3, 3]. Never an empty wave.
+static func wave_sizes(count: int, waves: int) -> Array[int]:
+	var n := clampi(waves, 1, maxi(1, count))
+	var sizes: Array[int] = []
+	for i in n:
+		sizes.append(count / n + (1 if i < count % n else 0))
+	return sizes
+
+
 ## Display name for the HUD's scene indicator ("ISS", "ดวงจันทร์", …).
 static func scene_name(index: int) -> String:
 	return scene(index)["name"]
+
+
+## What each flight mode looks like to a child, in MODE_* order. The briefing's
+## mission intel names the one to watch for with these.
+const FLIGHT_MODE_NAMES: PackedStringArray = [
+	"ยานที่บินตรงเข้ามา", "ยานที่บินฉากข้าง", "ยานที่บินส่ายไปมา", "ยานที่โฉบดิ่งลงมา",
+]
+
+
+## The briefing's "ระวัง" line, read off the wave table so it can never promise
+## an enemy the battle doesn't send: the scene's armoured ore carriers if it has
+## any, else the trickiest flight mode it flies (the highest MODE_* with weight).
+static func watch_for(index: int) -> String:
+	var table := wave(index)
+	if table["ore_carriers"] > 0:
+		return "ยานขนแร่หุ้มเกราะ %d ลำ" % table["ore_carriers"]
+	var weights: Array = table["mode_weights"]
+	for mode in range(weights.size() - 1, -1, -1):
+		if weights[mode] > 0.0:
+			return FLIGHT_MODE_NAMES[mode]
+	return FLIGHT_MODE_NAMES[MODE_DIRECT]
 
 
 ## The scene's signature colour, for screens and backdrops to tint themselves.
@@ -431,7 +540,7 @@ static func quiz_count(index: int) -> int:
 	return scene(index)["quiz"].size()
 
 
-## One variant from a scene's pool: the fact card and the question about it.
+## One variant from a scene's pool: the fact and the question about it.
 ##
 ## `variant` is clamped rather than trusted, for the same reason `scene()` clamps
 ## its index — it is carried in `GameState` across a scene change, and a pool of
@@ -439,23 +548,6 @@ static func quiz_count(index: int) -> int:
 static func quiz(index: int, variant: int) -> Dictionary:
 	var pool: Array = scene(index)["quiz"]
 	return pool[clampi(variant, 0, pool.size() - 1)]
-
-
-## A fresh variant for a scene, avoiding `previous` where the pool allows it.
-##
-## The avoidance is the point on a kiosk: the same child plays three runs in a
-## row, and drawing them the fact they were shown five minutes ago wastes the
-## one screen in the scene that is actually teaching something.
-static func random_quiz_variant(index: int, previous: int = -1) -> int:
-	var pool_size := quiz_count(index)
-	if pool_size <= 1:
-		return 0
-	var picked := randi() % pool_size
-	if picked == previous:
-		# One step along rather than re-rolling: a re-roll can land on `previous`
-		# again, and this keeps every other variant equally likely.
-		picked = (picked + 1 + randi() % (pool_size - 1)) % pool_size
-	return picked
 
 
 ## The order a scene's wave arrives in: one entry per spawn, true where an ore
@@ -468,13 +560,18 @@ static func random_quiz_variant(index: int, previous: int = -1) -> int:
 ## bunching into a convoy, and never in the opening spawns.
 static func spawn_plan(index: int) -> Array:
 	var table := wave(index)
-	var count: int = table["count"]
+	return spawn_plan_for(table["count"], table["ore_carriers"])
+
+
+## Where the ore carriers fall in a battle of `count` ships: one per band after
+## the lead-in, so they are spread over the scene however long it is.
+static func spawn_plan_for(count: int, ore_carriers: int) -> Array:
 	var plan: Array = []
 	plan.resize(count)
 	plan.fill(false)
 
 	var first := mini(ORE_CARRIER_LEAD_IN, count)
-	var carriers: int = clampi(table["ore_carriers"], 0, count - first)
+	var carriers: int = clampi(ore_carriers, 0, count - first)
 	if carriers <= 0:
 		return plan
 

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- SHIELD (ticket 25), white on the button's blue disc. -->
+  <path d="M16 3 L27 6.8 V14.6 C27 21.4 22.2 26.4 16 28.6 C9.8 26.4 5 21.4 5 14.6 V6.8 Z" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M16 7.5 V24.4 C20.6 22.6 23.4 18.9 23.4 14.4 V9.6 Z" fill="#ffffff"/>
+</svg>

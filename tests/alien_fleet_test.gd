@@ -98,8 +98,10 @@ func test_a_ships_hit_box_is_the_size_of_the_hull_it_wears() -> void:
 		var box: BoxShape3D = ship.get_node("CollisionShape3D").shape
 		var aabb := _true_bounds(mesh)
 		seen[mesh.mesh] = true
+		# The box lives in the ship's own space; the ship flies scaled up
+		# (ticket 21), and the box with it.
 		for axis in 3:
-			assert_float(box.size[axis]).is_equal_approx(aabb.size[axis], FIT_TOLERANCE)
+			assert_float(box.size[axis] * ship.scale[axis]).is_equal_approx(aabb.size[axis], FIT_TOLERANCE * ship.scale[axis])
 	assert_int(seen.size()).is_equal(AlienShip.HULLS.size())
 
 
@@ -141,3 +143,44 @@ func test_the_draw_reaches_every_hull_in_the_pool() -> void:
 		if mesh != null and not seen.has(mesh.mesh):
 			seen.append(mesh.mesh)
 	assert_int(seen.size()).is_equal(AlienShip.HULLS.size())
+
+
+# ---- Size (ticket 21) ----------------------------------------------------------
+
+func after_test() -> void:
+	Config.reset_to_defaults()
+
+
+func test_every_ship_flies_at_the_fleet_scale() -> void:
+	for hull in AlienShip.HULLS:
+		var ship: Node3D = auto_free(ALIEN_SHIP_SCENE.instantiate())
+		ship.hull_override = hull
+		add_child(ship)
+		assert_float(ship.scale.x).is_equal_approx(Config.get_float("aliens", "scale"), 0.0001)
+		# Uniform: the model's proportions never change.
+		assert_float(ship.scale.y).is_equal_approx(ship.scale.x, 0.0001)
+		assert_float(ship.scale.z).is_equal_approx(ship.scale.x, 0.0001)
+
+
+func test_by_default_every_ship_flies_at_its_models_own_size() -> void:
+	assert_float(Config.get_float("aliens", "scale")).is_equal(1.0)
+	var ship := _spawn(ALIEN_SHIP_SCENE)
+	assert_vector(ship.scale).is_equal_approx(Vector3.ONE, Vector3.ONE * 0.0001)
+
+
+func test_the_carrier_keeps_its_size_on_top_of_the_fleet_scale() -> void:
+	var carrier: Node3D = auto_free(ORE_CARRIER_SCENE.instantiate())
+	carrier.scale = Vector3.ONE * CampaignData.ORE_CARRIER["size"]
+	add_child(carrier)
+	var expected: float = CampaignData.ORE_CARRIER["size"] * AlienShip.size_factor(carrier.hull_override)
+	assert_float(carrier.scale.x).is_equal_approx(expected, 0.0001)
+
+
+func test_the_scale_setting_resizes_the_fleet() -> void:
+	# Every hull flies at exactly the setting.
+	for setting in [1.0, 2.0]:
+		Config.set_value("aliens", "scale", setting)
+		var ship: Node3D = auto_free(ALIEN_SHIP_SCENE.instantiate())
+		ship.hull_override = AlienShip.HULLS[1]
+		add_child(ship)
+		assert_float(ship.scale.x).is_equal_approx(setting, 0.0001)

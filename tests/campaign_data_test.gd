@@ -42,6 +42,23 @@ func test_every_scene_has_a_story_and_a_pool_of_facts_to_teach() -> void:
 				assert_str(answer).is_not_empty()
 
 
+func test_every_briefing_has_three_objectives_a_tip_and_an_illustration() -> void:
+	# The mission briefing (ticket 9) lists exactly three objectives, shows one
+	# tip, and draws the scene's illustration under its DID YOU KNOW fact. A
+	# missing illustration only hides the picture, silently, so check the disk.
+	for i in range(1, CampaignData.count() + 1):
+		var entry := CampaignData.scene(i)
+		var objectives: Array = entry["objectives"]
+		assert_int(objectives.size()).is_equal(3)
+		for objective in objectives:
+			assert_str(objective).is_not_empty()
+		assert_str(entry["tip"]).is_not_empty()
+		assert_bool(ResourceLoader.exists(entry["illustration"])) \
+			.override_failure_message(
+				"scene %d's illustration is missing: %s" % [i, entry["illustration"]]
+			).is_true()
+
+
 func test_no_scene_hides_its_answer_in_the_same_slot_every_time() -> void:
 	# Kids find "it's always the first button" long before they find any
 	# astronomy, and then the quiz stops teaching anything at all.
@@ -65,34 +82,8 @@ func test_no_scene_asks_the_same_question_twice() -> void:
 			questions.append(question)
 
 
-func test_a_drawn_variant_is_always_one_of_the_scenes_own() -> void:
-	for i in range(1, CampaignData.count() + 1):
-		for roll in 30:
-			assert_int(CampaignData.random_quiz_variant(i)).is_between(
-				0, CampaignData.quiz_count(i) - 1
-			)
-
-
-func test_a_draw_never_repeats_the_variant_it_is_asked_to_avoid() -> void:
-	# The point of the pool: a second run in a row teaches a different fact.
-	for i in range(1, CampaignData.count() + 1):
-		for previous in CampaignData.quiz_count(i):
-			for roll in 30:
-				assert_int(CampaignData.random_quiz_variant(i, previous)).is_not_equal(previous)
-
-
-func test_every_variant_in_a_pool_can_actually_come_up() -> void:
-	# Avoiding the previous pick must not shrink the pool to a shuttle between two
-	# variants — over a run of draws every fact in the scene should appear.
-	var scene_index := 1
-	var pool_size := CampaignData.quiz_count(scene_index)
-	var seen: Array = []
-	var previous := -1
-	for roll in pool_size * 50:
-		previous = CampaignData.random_quiz_variant(scene_index, previous)
-		if not seen.has(previous):
-			seen.append(previous)
-	assert_int(seen.size()).is_equal(pool_size)
+# How a variant is drawn (a shuffled deck per scene, shuffled answers, a test
+# seed) belongs to GameState and is tested in game_state_test.gd.
 
 
 func test_quiz_lookups_clamp_instead_of_crashing() -> void:
@@ -250,3 +241,62 @@ func test_scene_lookups_clamp_instead_of_crashing() -> void:
 	assert_str(CampaignData.scene_name(0)).is_equal("ISS")
 	assert_str(CampaignData.scene_name(-3)).is_equal("ISS")
 	assert_str(CampaignData.scene_name(99)).is_equal("โลก")
+
+
+# ---- The battle plan (tickets 40-42) ------------------------------------------------
+
+func after_test() -> void:
+	Config.reset_to_defaults()
+
+
+func test_by_default_the_battle_is_the_authored_wave() -> void:
+	for index in range(1, CampaignData.count() + 1):
+		var table := CampaignData.wave(index)
+		var plan := CampaignData.battle_plan(index)
+		assert_int(plan["count"]).is_equal(table["count"])
+		assert_float(plan["interval"]).is_equal_approx(table["interval"], 0.0001)
+		assert_float(plan["speed"]).is_equal_approx(table["speed"], 0.0001)
+		assert_float(plan["time_limit"]).is_equal(table["time_limit"])
+		assert_array(plan["waves"]).is_equal([table["count"]])
+		assert_int(plan["ore_carriers"]).is_equal(table["ore_carriers"])
+
+
+func test_the_staff_multipliers_apply_to_every_scene() -> void:
+	Config.set_value("waves", "alien_count", 0.5)
+	Config.set_value("waves", "spawn_interval", 1.5)
+	Config.set_value("waves", "alien_speed", 1.2)
+	Config.set_value("waves", "time_limit_seconds", 40.0)
+	var table := CampaignData.wave(3)
+	var plan := CampaignData.battle_plan(3)
+	assert_int(plan["count"]).is_equal(roundi(table["count"] * 0.5))
+	assert_float(plan["interval"]).is_equal_approx(table["interval"] * 1.5, 0.0001)
+	assert_float(plan["speed"]).is_equal_approx(table["speed"] * 1.2, 0.0001)
+	assert_float(plan["time_limit"]).is_equal(40.0)
+	# Mars still sends carriers, in proportion.
+	assert_int(plan["ore_carriers"]).is_greater(0)
+	# And the scenes still rise in difficulty.
+	assert_float(CampaignData.battle_plan(4)["speed"]).is_greater(CampaignData.battle_plan(1)["speed"])
+
+
+func test_difficulty_scales_speed_and_pace() -> void:
+	var medium := CampaignData.battle_plan(2, 1.0)
+	var easy := CampaignData.battle_plan(2, Config.get_float("difficulty", "easy_scale"))
+	var hard := CampaignData.battle_plan(2, Config.get_float("difficulty", "hard_scale"))
+	assert_float(easy["speed"]).is_less(medium["speed"])
+	assert_float(easy["interval"]).is_greater(medium["interval"])
+	assert_float(hard["speed"]).is_greater(medium["speed"])
+	assert_float(hard["interval"]).is_less(medium["interval"])
+	assert_int(hard["count"]).is_equal(medium["count"])
+
+
+func test_waves_split_the_count_evenly_and_never_empty() -> void:
+	for count in [1, 7, 12, 26]:
+		for waves in range(1, 6):
+			var sizes := CampaignData.wave_sizes(count, waves)
+			var total := 0
+			for size in sizes:
+				assert_int(size).is_greater(0)
+				total += size
+			assert_int(total).is_equal(count)
+			assert_int(sizes.max() - sizes.min()).is_less_equal(1)
+	assert_array(CampaignData.wave_sizes(10, 3)).is_equal([4, 3, 3])

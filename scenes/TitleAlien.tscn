@@ -1,0 +1,62 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/TitleCharacter.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/object/alien_mascot/alien_mascot.glb" id="2"]
+
+[sub_resource type="Environment" id="Environment_alien"]
+; No sky: the viewport is transparent. A soft, slightly cool fill so the side
+; away from the key light keeps its colour instead of going muddy.
+background_mode = 1
+ambient_light_source = 2
+ambient_light_color = Color(0.82, 0.88, 1, 1)
+ambient_light_energy = 0.75
+tonemap_mode = 0
+
+; The title's floating, waving green alien, right of the menu: the astronaut's
+; mirror image. TitleCharacter.gd hangs the model in Stage and shows the
+; viewport in Picture. Its colours are flat, so unlike the astronaut it is lit,
+; by Key and the camera's environment. It leans the other way and floats on
+; its own periods, so the two characters never move in step.
+[node name="TitleAlien" type="Control"]
+mouse_filter = 2
+script = ExtResource("1")
+model = ExtResource("2")
+unlit = false
+lean = -10.0
+rock = Vector2(5.0, 7.7)
+nod = Vector2(4.0, 9.7)
+turn = Vector2(9.0, 12.3)
+bob = Vector2(0.06, 5.6)
+sway = Vector2(0.04, 8.9)
+
+[node name="Picture" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Viewport" type="SubViewport" parent="."]
+own_world_3d = true
+transparent_bg = true
+msaa_3d = 2
+size = Vector2i(250, 310)
+render_target_update_mode = 4
+
+[node name="Stage" type="Node3D" parent="Viewport"]
+; Turned a little toward the menu, which is on the screen's left of it.
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 0, 0, 0)
+
+[node name="Key" type="DirectionalLight3D" parent="Viewport"]
+; From above, in front and to the left: the menu's side.
+transform = Transform3D(0.8, 0, 0.6, 0.3929, 0.7556, -0.5239, -0.4534, 0.6549, 0.6045, 0, 0, 0)
+light_energy = 0.9
+
+[node name="Camera" type="Camera3D" parent="Viewport"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0.98, 6)
+environment = SubResource("Environment_alien")
+projection = 1
+; Framed by width (1.935 = 2.4 tall in the title's 250x310 box), so a narrower
+; box, like the sign-in screen's, shrinks the character instead of cutting off its sides.
+keep_aspect = 0
+size = 1.935

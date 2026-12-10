@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The TIP bar on the mission briefing: a warning sign. -->
+  <path d="M16 3 L30 28 H2 Z" fill="#ffcf1f" stroke="#e8840c" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M16 11 V19.5" stroke="#2a1a05" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="16" cy="24" r="1.8" fill="#2a1a05"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- YOUR OBJECTIVES tab on the mission briefing: a target with a dart. -->
+  <circle cx="15" cy="17" r="12" fill="#ffffff" stroke="#3b1f7a" stroke-width="1.6"/>
+  <circle cx="15" cy="17" r="8.3" fill="#ff5a6e"/>
+  <circle cx="15" cy="17" r="5" fill="#ffffff"/>
+  <circle cx="15" cy="17" r="2.2" fill="#ff5a6e"/>
+  <path d="M15 17 L27 5" stroke="#3b1f7a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M27 5 L26.6 1.8 M27 5 L30.2 5.4 M25 7 L24.6 3.8 M25 7 L28.2 7.4" stroke="#ffcf1f" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

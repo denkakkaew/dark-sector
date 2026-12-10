@@ -51,8 +51,7 @@ func _ready() -> void:
 	_back.pressed.connect(_on_back_pressed)
 
 	show_destination(SceneRouter.space_facts_start)
-	if OS.is_debug_build():
-		_next.grab_focus()
+	Controls.offer_focus(_next)
 
 
 ## Switch to a destination's facts, starting from its first.
@@ -78,6 +77,9 @@ func show_destination(index: int) -> void:
 		var dot := Label.new()
 		dot.text = "●"
 		dot.add_theme_font_size_override("font_size", 22)
+		# An edge for venue glare (ticket 13): the dots sit on the photograph.
+		dot.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.08))
+		dot.add_theme_constant_override("outline_size", 4)
 		_dots.add_child(dot)
 
 	show_fact(0)

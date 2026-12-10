@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <!-- The mute button while everything is muted (ticket 60): the speaker with
+       a cross where the waves were, dark to sit on the gold pill. -->
+  <path d="M4 12 H9 L16 6 V26 L9 20 H4 Z" fill="#4a2104" stroke="#4a2104" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M20 11 L28 21 M28 11 L20 21" fill="none" stroke="#c0200c" stroke-width="3" stroke-linecap="round"/>
+</svg>

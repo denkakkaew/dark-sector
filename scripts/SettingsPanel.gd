@@ -33,6 +33,8 @@ func _ready() -> void:
 	# answers for itself, but effects are silent until something happens.
 	_effects.drag_ended.connect(func(_changed: bool) -> void: Audio.play("ui_click"))
 	_mute.toggled.connect(Audio.set_muted)
+	# The title and the battle have their own MUTE (ticket 60); all agree.
+	Audio.muted_changed.connect(_mute.set_pressed_no_signal)
 	_easy.pressed.connect(_choose.bind(GameState.Difficulty.EASY))
 	_medium.pressed.connect(_choose.bind(GameState.Difficulty.MEDIUM))
 	_hard.pressed.connect(_choose.bind(GameState.Difficulty.HARD))
@@ -52,8 +54,14 @@ func open() -> void:
 	_medium.set_pressed_no_signal(GameState.difficulty == GameState.Difficulty.MEDIUM)
 	_hard.set_pressed_no_signal(GameState.difficulty == GameState.Difficulty.HARD)
 	show()
-	if OS.is_debug_build():
-		_close.grab_focus()
+	Controls.offer_focus(_close)
+
+
+## Esc or a pad's B (ticket 62) closes it, like a tap on the dim.
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
 
 
 func close() -> void:

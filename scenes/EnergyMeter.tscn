@@ -1,0 +1,98 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/EnergyMeter.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/battery.svg" id="2"]
+
+; The meter's own pill. Kept here rather than in menu_theme.tres, because the
+; battle HUD has no theme of its own and the meter must look the same there.
+[sub_resource type="StyleBoxFlat" id="StyleBox_panel"]
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 16.0
+content_margin_bottom = 4.0
+bg_color = Color(0.04, 0.08, 0.22, 0.9)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.3, 0.6, 1, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+shadow_color = Color(0.2, 0.5, 1, 0.3)
+shadow_size = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_track"]
+bg_color = Color(0.02, 0.04, 0.1, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.56, 0.75, 0.9)
+corner_radius_top_left = 9
+corner_radius_top_right = 9
+corner_radius_bottom_right = 9
+corner_radius_bottom_left = 9
+
+; Recoloured at runtime by EnergyMeter.gd (green when full, red when empty), on
+; a copy, so this is only the full colour.
+[sub_resource type="StyleBoxFlat" id="StyleBox_fill"]
+bg_color = Color(0.25, 0.92, 0.62, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+; Tracker ticket 14: the one energy meter, used on the quiz and in the battle's
+; top bar, so the resource the quiz charges is visibly the one the battle
+; drains. A battery, the word, the bar and the percentage.
+[node name="EnergyMeter" type="PanelContainer"]
+offset_right = 300.0
+offset_bottom = 50.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_panel")
+script = ExtResource("1")
+
+[node name="Row" type="HBoxContainer" parent="."]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Icon" type="TextureRect" parent="Row"]
+custom_minimum_size = Vector2(36, 36)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Words" type="VBoxContainer" parent="Row"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Label" type="Label" parent="Row/Words"]
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.55, 0.88, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.05, 0.15, 1)
+theme_override_constants/outline_size = 4
+text = "พลังงาน"
+
+[node name="Bar" type="ProgressBar" parent="Row/Words"]
+custom_minimum_size = Vector2(170, 18)
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBox_track")
+theme_override_styles/fill = SubResource("StyleBox_fill")
+value = 100.0
+show_percentage = false
+
+[node name="Percent" type="Label" parent="Row"]
+custom_minimum_size = Vector2(64, 0)
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.05, 0.15, 1)
+theme_override_constants/outline_size = 4
+text = "100%"
+horizontal_alignment = 2

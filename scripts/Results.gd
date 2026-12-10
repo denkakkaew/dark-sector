@@ -64,7 +64,7 @@ func _ready() -> void:
 	_play_again_button.pressed.connect(_on_play_again_pressed)
 	_sign_out_button.pressed.connect(_on_sign_out_pressed)
 	_title_button.pressed.connect(_on_title_pressed)
-	(_title_button if view_only else _play_again_button).grab_focus()
+	Controls.offer_focus(_title_button if view_only else _play_again_button)
 
 
 ## The one line that says how the run ended. The victory and game-over cards in
