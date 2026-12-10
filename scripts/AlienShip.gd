@@ -42,6 +42,15 @@ enum FlightMode { DIRECT, STRAFE, WEAVE, SWOOP }
 
 ## Hit box per hull, measured once off the hull's own geometry and then shared.
 static var _hull_boxes: Dictionary = {}
+
+## Ticket 22: each hull's materials, made self-lit once per hull and shared by
+## every ship wearing it (keyed by model file and surface), so a wave of twenty
+## ships is still three or four materials, not sixty. Worn only while
+## Config's display.alien_glow is above 0; at 0 (the default) every hull wears
+## its own exported material, exactly as before the ticket.
+static var _glow_materials: Dictionary = {}
+## This ship's hull meshes and the glow material each surface would wear.
+var _glow_surfaces: Array = []
 ## The venue rim (ticket 13), one material for the whole fleet, so a change of
 ## Config's display.alien_rim reaches every ship in flight at once.
 static var _rim_material: ShaderMaterial
@@ -130,6 +139,67 @@ func _wear_a_hull() -> void:
 	var hull := hull_scene.instantiate()
 	$Model.add_child(hull)
 	_fit_collision_to(hull_scene, hull)
+	_apply_glow(hull_scene, hull)
+	# Bigger on the root, never on Model: the hit box, the flight-floor
+	# clearance, the armour shell and the explosion all follow the root's scale,
+	# so they stay true to the ship that is drawn. (The carrier arrives already
+	# scaled to its CampaignData size; this multiplies on.)
+	scale *= size_factor(hull_scene)
+
+
+## How much bigger than its model a ship wearing `hull_scene` flies: Config's
+## aliens.scale, the same for every hull (1.0, the models' own size, by
+## default). `hull_scene` is kept so a per-hull factor has somewhere to go.
+static func size_factor(_hull_scene: PackedScene) -> float:
+	return Config.get_float("aliens", "scale")
+
+
+## Self-lit copies of the hull's own materials (ticket 22): the base colour back
+## to full strength (the export dims it to 80 %) and the base-colour texture fed
+## back in as emission, at Config's display.alien_glow. So every ship glows in
+## its own colours, the same way on every type, and never sinks into a dark
+## sky; no bloom, so no haze. Off (0) by default: see `_dress_glow()`.
+func _apply_glow(hull_scene: PackedScene, hull: Node) -> void:
+	for node in hull.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		for surface in mesh.get_surface_override_material_count():
+			var key := "%s:%s:%d" % [hull_scene.resource_path, mesh.name, surface]
+			if not _glow_materials.has(key):
+				var base := mesh.get_active_material(surface) as StandardMaterial3D
+				if base == null:
+					continue
+				var glowing := base.duplicate() as StandardMaterial3D
+				glowing.albedo_color = Color(1.0, 1.0, 1.0, base.albedo_color.a)
+				glowing.emission_enabled = true
+				glowing.emission = Color.WHITE
+				glowing.emission_texture = base.albedo_texture
+				glowing.emission_energy_multiplier = Config.get_float("display", "alien_glow")
+				_glow_materials[key] = glowing
+			_glow_surfaces.append([mesh, surface, _glow_materials[key]])
+	_dress_glow()
+
+
+## Glow on: the self-lit copies. Glow 0: the hull's own materials, untouched.
+func _dress_glow() -> void:
+	var on := Config.get_float("display", "alien_glow") > 0.0
+	# The cache outlives the ships: the glow may have been changed on the staff
+	# screen while no ship was flying to hear it, so bring it up to date first.
+	if on:
+		refresh_glow()
+	for entry in _glow_surfaces:
+		(entry[0] as MeshInstance3D).set_surface_override_material(entry[1], entry[2] if on else null)
+
+
+## Every self-lit hull material, at the current Config glow.
+static func refresh_glow() -> void:
+	var energy := Config.get_float("display", "alien_glow")
+	for material in _glow_materials.values():
+		(material as StandardMaterial3D).emission_energy_multiplier = energy
+
+
+## The shared glow materials, for tests.
+static func glow_materials() -> Array:
+	return _glow_materials.values()
 
 
 ## The shared rim material, at the current Config strength.
@@ -164,6 +234,9 @@ func _apply_rim() -> void:
 func _on_config_changed(section: String, key: String) -> void:
 	if section == "display" and key == "alien_rim":
 		_apply_rim()
+	elif section == "display" and key == "alien_glow":
+		refresh_glow()
+		_dress_glow()
 
 
 func _fit_collision_to(hull_scene: PackedScene, hull: Node3D) -> void:
@@ -230,13 +303,55 @@ func _physics_process(delta: float) -> void:
 			var vertical := Vector3(0.0, sin(_wobble_time * _swoop_freq) * _swoop_amp, 0.0)
 			global_position += (velocity + wobble + vertical) * delta
 			global_position.y = maxf(global_position.y, 0.3)
+	var aside := _keep_apart(delta) * delta
+	global_position += aside
+	global_position.y = maxf(global_position.y, 0.3)
 	global_position.y += _clear_the_ground(global_position - on_course, delta)
 	# Steered off the step *including* the lift, so a ship climbing over rock
-	# noses up, and dips its nose coming down the far side.
-	_steer(global_position - previous, delta)
+	# noses up, and dips its nose coming down the far side — but not the
+	# sidestep that keeps it off another ship, which it makes without turning.
+	_steer(global_position - previous - aside, delta)
 	if global_position.z >= EARTH_Z:
 		got_through.emit()
 		queue_free()
+
+## Ticket 21: bigger ships must not fly through one another. Ships whose cores
+## come within SEPARATION_MARGIN of touching slide apart, sideways and up or
+## down only — never faster or slower along their course, so a wave's timing
+## and every ship's arrival are unchanged. Smoothed, so it reads as two pilots
+## giving way, not as a bounce.
+const SEPARATION_MARGIN: float = 1.8
+const SEPARATION_SPEED: float = 11.0
+const SEPARATION_RESPONSE: float = 8.0
+var _apart := Vector3.ZERO
+
+
+## Half the hull's smaller footprint side, at this ship's scale: the part of a
+## ship that must never be inside another.
+func core_radius() -> float:
+	var box := ($CollisionShape3D.shape as BoxShape3D).size
+	return 0.5 * minf(box.x, box.z) * scale.x
+
+
+func _keep_apart(delta: float) -> Vector3:
+	var push := Vector3.ZERO
+	var mine := core_radius()
+	for node in get_tree().get_nodes_in_group("aliens"):
+		var other := node as AlienShip
+		if other == null or other == self or other._destroyed:
+			continue
+		var offset := global_position - other.global_position
+		var reach := (mine + other.core_radius()) * SEPARATION_MARGIN
+		var distance := offset.length()
+		if distance < reach:
+			# Two ships in the same spot have no "away"; give them one.
+			var away := offset / distance if distance > 0.001 else Vector3.UP
+			push += away * (1.0 - distance / reach)
+	var heading := velocity.normalized() if velocity != Vector3.ZERO else Vector3.BACK
+	push -= heading * push.dot(heading)
+	_apart = _apart.lerp(push * SEPARATION_SPEED, minf(1.0, delta * SEPARATION_RESPONSE))
+	return _apart
+
 
 func _clear_the_ground(step: Vector3, delta: float) -> float:
 	"""How far above its course the ship flies this frame; it is on course now.
@@ -327,10 +442,12 @@ func _show_armour_damage() -> void:
 	# Higher with every hit, so the ear hears the armour giving way (ticket 20):
 	# the first hit rings at its own pitch, each one after a step above it.
 	Audio.play("armour_hit", -3.0, 0.04, 1.0 + ARMOUR_PITCH_STEP * float(_hits_taken - 1))
+	# Sparks, not an explosion: the hit landed, the ship flies on (ticket 23).
 	var effect := HIT_EFFECT_SCENE.instantiate()
+	effect.kind = HitEffect.Kind.SPARKS
+	effect.size = scale.x
 	get_parent().add_child(effect)
 	effect.global_position = global_position
-	effect.scale = Vector3.ONE * 0.5
 
 	var armour := get_node_or_null("Armour") as MeshInstance3D
 	if armour == null:
@@ -352,11 +469,12 @@ func _explode() -> void:
 	# what makes a carrier a carrier — a scout scaled up is still a scout.
 	Audio.play("carrier_explode" if hit_points > 1 else "alien_explode", -1.0, 0.07)
 	var effect := HIT_EFFECT_SCENE.instantiate()
+	# A bigger ship goes up bigger. The carrier is the hardest kill on the field
+	# and the payoff should look like it. Set before it enters the tree, where
+	# it builds its layers at that size.
+	effect.size = maxf(1.0, scale.x)
 	get_parent().add_child(effect)
 	effect.global_position = global_position
-	# A bigger ship goes up bigger. The carrier is the hardest kill on the field
-	# and the payoff should look like it.
-	effect.scale = Vector3.ONE * maxf(1.0, scale.x)
 	# Emitted before freeing, while global_position is still readable.
 	destroyed.emit(global_position, score_value)
 	queue_free()

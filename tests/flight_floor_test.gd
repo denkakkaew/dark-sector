@@ -55,7 +55,7 @@ func test_a_ship_flown_at_a_rock_climbs_over_it_and_back_onto_its_course() -> vo
 	add_child(alien)
 	alien.global_position = Vector3(ROCK_AT.x, 1.0, -44.0)
 	alien.velocity = Vector3(0.0, 0.0, 8.0)
-	var half_height: float = (alien.get_node("CollisionShape3D").shape as BoxShape3D).size.y * 0.5
+	var half_height: float = (alien.get_node("CollisionShape3D").shape as BoxShape3D).size.y * 0.5 * alien.scale.y
 	var rock_top := ROCK_AT.y + ROCK_SIZE.y * 0.5
 	var rock_near_edge := ROCK_AT.z - ROCK_SIZE.z * 0.5
 	var rock_far_edge := ROCK_AT.z + ROCK_SIZE.z * 0.5
@@ -84,7 +84,7 @@ func test_a_ship_spawned_inside_rock_is_on_top_of_it_from_the_first_frame() -> v
 	alien.global_position = Vector3(ROCK_AT.x, 1.0, ROCK_AT.z)
 	alien.velocity = Vector3(0.0, 0.0, 8.0)
 	alien._physics_process(1.0 / 60.0)
-	var half_height: float = (alien.get_node("CollisionShape3D").shape as BoxShape3D).size.y * 0.5
+	var half_height: float = (alien.get_node("CollisionShape3D").shape as BoxShape3D).size.y * 0.5 * alien.scale.y
 	assert_float(alien.global_position.y - half_height).is_greater_equal(ROCK_AT.y + ROCK_SIZE.y * 0.5)
 
 
@@ -119,7 +119,7 @@ func test_no_ship_of_a_real_mars_wave_flies_through_rock() -> void:
 		for i in 25:
 			game._spawn_alien()
 			var alien: AlienShip = game.get_children().back()
-			var half_height: float = (alien.get_node("CollisionShape3D").shape as BoxShape3D).size.y * 0.5
+			var half_height: float = (alien.get_node("CollisionShape3D").shape as BoxShape3D).size.y * 0.5 * alien.scale.y
 			var highest_lift := 0.0
 			for frame in 600:
 				# Stopped just short of the line: one that crossed it would cost the

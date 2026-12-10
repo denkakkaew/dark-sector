@@ -174,3 +174,50 @@ func test_the_rim_stands_off_each_scenes_sky() -> void:
 	var mars: Color = CampaignData.look(3)["rim"]
 	assert_float(mars.get_luminance()).is_less(0.2)
 	assert_float(AlienShip.RIM_LIGHT.get_luminance()).is_greater(0.8)
+
+
+# ---- The alien glow (ticket 22) ------------------------------------------------
+
+func test_by_default_every_hull_wears_its_own_material() -> void:
+	# Glow 0 (the default): the ships look exactly as exported.
+	assert_float(Config.get_float("display", "alien_glow")).is_equal(0.0)
+	var ship := _ship(ALIEN_SHIP_SCENE)
+	for mesh in _meshes(ship):
+		for surface in (mesh as MeshInstance3D).get_surface_override_material_count():
+			assert_object((mesh as MeshInstance3D).get_surface_override_material(surface)).is_null()
+
+
+func test_with_glow_every_hull_glows_in_its_own_colours() -> void:
+	Config.set_value("display", "alien_glow", 0.3)
+	for scene in [ALIEN_SHIP_SCENE, ORE_CARRIER_SCENE]:
+		for n in 8:
+			var ship := _ship(scene)
+			for mesh in _meshes(ship):
+				for surface in (mesh as MeshInstance3D).get_surface_override_material_count():
+					var material := (mesh as MeshInstance3D).get_surface_override_material(surface) as StandardMaterial3D
+					assert_object(material).is_not_null()
+					assert_bool(material.emission_enabled).is_true()
+					# Its own picture as the glow, and the full base colour back.
+					assert_object(material.emission_texture).is_same(material.albedo_texture)
+					assert_float(material.albedo_color.r).is_equal(1.0)
+					assert_float(material.emission_energy_multiplier).is_equal_approx(0.3, 0.0001)
+
+
+func test_ships_wearing_one_hull_share_its_glow_material() -> void:
+	Config.set_value("display", "alien_glow", 0.3)
+	var a := _ship(ORE_CARRIER_SCENE)
+	var b := _ship(ORE_CARRIER_SCENE)
+	var mesh_a: MeshInstance3D = _meshes(a)[0]
+	var mesh_b: MeshInstance3D = _meshes(b)[0]
+	assert_object(mesh_a.get_surface_override_material(0)).is_same(mesh_b.get_surface_override_material(0))
+
+
+func test_the_glow_turns_on_and_off_live() -> void:
+	var ship := _ship(ALIEN_SHIP_SCENE)
+	var mesh := _meshes(ship)[0] as MeshInstance3D
+	Config.set_value("display", "alien_glow", 0.8)
+	var material := mesh.get_surface_override_material(0) as StandardMaterial3D
+	assert_object(material).is_not_null()
+	assert_float(material.emission_energy_multiplier).is_equal_approx(0.8, 0.0001)
+	Config.set_value("display", "alien_glow", 0.0)
+	assert_object(mesh.get_surface_override_material(0)).is_null()

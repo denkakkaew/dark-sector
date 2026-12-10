@@ -89,6 +89,18 @@ const DEFAULTS := {
 			"default": 0.7, "min": 0.0, "max": 0.9,
 			"doc": "Opacity of the dark strip behind the battle's top bar (energy, scene, timer, score). 0 = none.",
 		},
+		"alien_glow": {
+			"default": 0.0, "min": 0.0, "max": 1.0,
+			"doc": "How much each alien ship lights itself in its own colours, so it never goes dark against a dark sky. 0 = lit by the scene only, as the models were exported (the default; 0.25 suits a bright hall).",
+		},
+	},
+	# The fleet (ticket 21). A balance setting, not a display one: bigger ships
+	# are easier to hit, so it is the config file's, not the calibration screen's.
+	"aliens": {
+		"scale": {
+			"default": 1.0, "min": 1.0, "max": 2.0,
+			"doc": "How much bigger than its model every alien ship flies (hit box, explosion and clearance follow). 1 = the models' own size (the default; 1.6 makes them easy to spot on a big screen).",
+		},
 	},
 	"testing": {
 		"quiz_seed": {

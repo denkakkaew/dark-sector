@@ -25,14 +25,58 @@ func _screen() -> Control:
 	return screen
 
 
-func test_there_is_a_slider_for_every_display_setting() -> void:
+func test_every_staff_setting_has_a_slider_on_some_tab() -> void:
 	var screen := _screen()
-	assert_array(Array(screen.KEYS)).contains_exactly_in_any_order(Config.DEFAULTS["display"].keys())
-	for key in screen.KEYS:
-		var slider: HSlider = screen.slider(key)
-		assert_float(slider.min_value).is_equal(float(Config.DEFAULTS["display"][key]["min"]))
-		assert_float(slider.max_value).is_equal(float(Config.DEFAULTS["display"][key]["max"]))
-		assert_float(slider.value).is_equal_approx(Config.get_float("display", key), 0.001)
+	# Every game.cfg section but the developer-only seed.
+	var sections: Array = Config.DEFAULTS.keys().filter(func(s): return s != "testing")
+	assert_array(screen.SECTIONS.keys()).contains_exactly_in_any_order(sections)
+	for section in screen.SECTIONS:
+		assert_array(screen.SECTIONS[section]).contains_exactly_in_any_order(Config.DEFAULTS[section].keys())
+		screen.show_section(section)
+		for key in screen.SECTIONS[section]:
+			var spec: Dictionary = Config.DEFAULTS[section][key]
+			var slider: HSlider = screen.slider(key)
+			assert_float(slider.max_value).is_equal(float(spec["max"]))
+			assert_float(slider.min_value).is_less_equal(float(spec["min"]))
+
+
+func test_the_alien_size_tab_sets_the_fleet_scale() -> void:
+	var screen := _screen()
+	screen.show_section("aliens")
+	screen.slider("scale").value = 1.8
+	assert_float(Config.get_float("aliens", "scale")).is_equal_approx(1.8, 0.001)
+
+
+func test_a_never_setting_has_an_off_notch() -> void:
+	var screen := _screen()
+	screen.show_section("timing")
+	var slider: HSlider = screen.slider("quiz_auto_advance_seconds")
+	slider.value = 60.0
+	assert_float(Config.get_float("timing", "quiz_auto_advance_seconds")).is_equal(60.0)
+	slider.value = slider.min_value
+	assert_float(Config.get_float("timing", "quiz_auto_advance_seconds")).is_equal(0.0)
+	assert_str(screen._value_labels["quiz_auto_advance_seconds"].text).is_equal(screen.OFF_TEXT)
+
+
+func test_a_countdown_moves_in_whole_seconds() -> void:
+	var screen := _screen()
+	screen.show_section("timing")
+	assert_float(screen.slider("quiz_countdown_seconds").step).is_equal(1.0)
+	screen.slider("quiz_countdown_seconds").value = 4.0
+	assert_int(Config.get_int("timing", "quiz_countdown_seconds")).is_equal(4)
+
+
+func test_leaving_unsaved_puts_every_tab_back() -> void:
+	var screen := _screen()
+	var before_scale := Config.get_float("aliens", "scale")
+	var before_read := Config.get_float("timing", "quiz_min_read_seconds")
+	screen.show_section("aliens")
+	screen.slider("scale").value = 1.1
+	screen.show_section("timing")
+	screen.slider("quiz_min_read_seconds").value = 12.0
+	screen.go_back()
+	assert_float(Config.get_float("aliens", "scale")).is_equal(before_scale)
+	assert_float(Config.get_float("timing", "quiz_min_read_seconds")).is_equal(before_read)
 
 
 func test_a_slider_changes_the_setting_live() -> void:
@@ -53,6 +97,9 @@ func test_save_writes_the_section_and_keeps_it() -> void:
 	var file := ConfigFile.new()
 	assert_int(file.load(FILE)).is_equal(OK)
 	assert_float(file.get_value("display", "contrast")).is_equal_approx(1.4, 0.001)
+	# Every tab's section goes into the file, not only the display one.
+	for section in screen.SECTIONS:
+		assert_bool(file.has_section(section)).is_true()
 	# Saved is what leaving keeps.
 	screen.go_back()
 	assert_float(Config.get_float("display", "contrast")).is_equal_approx(1.4, 0.001)

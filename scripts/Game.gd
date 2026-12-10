@@ -19,6 +19,15 @@ const SHAKE_ROLL: float = 0.9
 const SHAKE_KILL: float = 0.16
 const SHAKE_CARRIER: float = 0.45
 const SHAKE_LEAK: float = 0.6
+## Ticket 21: room between ships. A new ship's entry point is re-drawn (up to
+## SPAWN_TRIES times) while it is closer than this times the fleet's scale to a
+## ship already flying: 3.2 m is the fleet's longest model side.
+const SPAWN_GAP_PER_SCALE: float = 3.2
+const SPAWN_TRIES: int = 6
+## And the approach is fanned: each head-on ship aims at its own point within
+## this much of the base, instead of all of them converging on one spot.
+const FAN_X: float = 3.5
+const FAN_Y: float = 1.0
 
 ## How far out the aliens are staged. Framing, not difficulty — the per-scene
 ## difficulty knobs (count, cadence, speed, flight modes) come from CampaignData.
@@ -190,9 +199,38 @@ func _spawn_alien(ore_carrier: bool = false) -> void:
 	# The rock this scene's set puts under the flight zone, to climb over.
 	alien.flight_floor = _scene_look.flight_floor
 
+	# Ticket 21: bigger ships need room. Draw the entry point again (up to a few
+	# times) while it lands on top of a ship already in the air, and fan the
+	# approach out so the ships don't all converge on one point at the base.
 	var spawn := Vector3.ZERO
 	var target := Vector3.ZERO
+	for attempt in SPAWN_TRIES:
+		var path := _flight_path(mode, alien)
+		spawn = path[0]
+		target = path[1]
+		if _clear_of_others(spawn):
+			break
+	if mode != AlienShip.FlightMode.STRAFE:
+		target += Vector3(randf_range(-FAN_X, FAN_X), randf_range(-FAN_Y, FAN_Y), 0.0)
 
+	# Into the tree first: global_position on a node that isn't in the tree has
+	# no parent transform to resolve against, so the assignment is dropped and
+	# every spawn logs an error. It only looked like it worked because this node
+	# sits at the origin untransformed, which made the lost global equal the
+	# local it fell back to — moving Game or reparenting aliens would break it.
+	add_child(alien)
+	alien.global_position = spawn
+	alien.velocity = (target - spawn).normalized() * speed
+	alien.destroyed.connect(_on_alien_destroyed)
+	alien.got_through.connect(_on_alien_got_through)
+	_alive += 1
+
+
+## Where a ship of `mode` enters and what it heads for: [spawn, target]. Also
+## sets the mode's own wave numbers on `alien`.
+func _flight_path(mode: AlienShip.FlightMode, alien: Area3D) -> Array[Vector3]:
+	var spawn := Vector3.ZERO
+	var target := Vector3.ZERO
 	match mode:
 		AlienShip.FlightMode.DIRECT:
 			var angle_h := randf_range(-PI * 0.55, PI * 0.55)
@@ -236,18 +274,22 @@ func _spawn_alien(ore_carrier: bool = false) -> void:
 			target = Vector3(0.0, 2.5, 7.0)
 			alien._swoop_amp = randf_range(2.5, 4.5)
 			alien._swoop_freq = randf_range(0.8, 1.6)
+	return [spawn, target]
 
-	# Into the tree first: global_position on a node that isn't in the tree has
-	# no parent transform to resolve against, so the assignment is dropped and
-	# every spawn logs an error. It only looked like it worked because this node
-	# sits at the origin untransformed, which made the lost global equal the
-	# local it fell back to — moving Game or reparenting aliens would break it.
-	add_child(alien)
-	alien.global_position = spawn
-	alien.velocity = (target - spawn).normalized() * speed
-	alien.destroyed.connect(_on_alien_destroyed)
-	alien.got_through.connect(_on_alien_got_through)
-	_alive += 1
+
+## The gap a new ship must keep from every ship already flying: the fleet's
+## longest model side, at the fleet's scale.
+func spawn_gap() -> float:
+	return SPAWN_GAP_PER_SCALE * Config.get_float("aliens", "scale")
+
+
+func _clear_of_others(point: Vector3) -> bool:
+	var gap := spawn_gap()
+	for node in get_tree().get_nodes_in_group("aliens"):
+		var other := node as Node3D
+		if other != null and other.is_inside_tree() and other.global_position.distance_to(point) < gap:
+			return false
+	return true
 
 # The score itself is GameState's business; the popup needs the kill position,
 # which only this node ever sees — so the two are split here.

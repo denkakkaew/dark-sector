@@ -2,7 +2,10 @@ extends Node
 ## Dev-only screenshot rig: boots the real Game.tscn, optionally parks one ship of
 ## each hull in front of the camera, and writes a PNG.
 ##
-##   godot --path . res://tools/Shoot.tscn -- <scene 1-4> <out.png> [lineup|strafe] [top]
+##   godot --path . res://tools/Shoot.tscn -- <scene 1-4> <out.png> [lineup|strafe|explode|recoil|play] [top]
+##
+## `explode` shoots down the lineup and saves numbered frames through the burst;
+## `recoil` fires the turret once, seen from beside it, through the kick.
 ##
 ## Windowed on purpose — headless has no renderer to read back from. Not part of
 ## the game; it lives in tools/ so both export presets leave it out.
@@ -23,7 +26,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var scene_index := int(args[0]) if args.size() > 0 else 1
 	var out := args[1] if args.size() > 1 else "res://shot.png"
-	var lineup := args.size() > 2 and (args[2] == "lineup" or args[2] == "strafe")
+	var lineup := args.size() > 2 and (args[2] == "lineup" or args[2] == "strafe" or args[2] == "explode")
 	var strafe := args.size() > 2 and args[2] == "strafe"
 
 	if OS.has_environment("SHOOT_CFG"):
@@ -58,11 +61,10 @@ func _ready() -> void:
 		for i in hulls.size():
 			var alien: Area3D = ALIEN_SCENE.instantiate()
 			alien.speed = 0.0
+			# Chosen before it is in the tree, so it is dressed (size, glow) the
+			# way the spawner's ships are.
+			alien.hull_override = hulls[i]
 			game.add_child(alien)
-			var model := alien.get_node("Model")
-			for child in model.get_children():
-				child.queue_free()
-			model.add_child(hulls[i].instantiate())
 			alien.global_position = Vector3((i - 1) * 4.4 - 2.2, 2.6, 3.0)
 			if strafe:
 				# Flown, not parked: heading comes from the step it travels, so this
@@ -77,6 +79,62 @@ func _ready() -> void:
 		game.add_child(carrier)
 		carrier.scale = Vector3.ONE * CampaignData.ORE_CARRIER["size"]
 		carrier.global_position = Vector3(4.4, 2.6, 1.0)
+	if args.size() > 2 and args[2] == "size":
+		# The fleet as the player sees it, parked at fixed spots so two runs
+		# compare: one of each hull and a carrier at spawn distance (back row) and
+		# again at mid-field (front row), from the real gameplay camera.
+		game.set("_to_spawn", 0)
+		var kinds: Array = AlienShipScript.HULLS.duplicate()
+		kinds.append(null)
+		for row in [[-30.0, 7.0, 5.0], [-10.0, 3.0, 3.6]]:
+			for i in kinds.size():
+				var ship: Area3D = (ALIEN_SCENE if kinds[i] != null else load("res://scenes/OreCarrier.tscn")).instantiate()
+				ship.speed = 0.0
+				if kinds[i] != null:
+					ship.hull_override = kinds[i]
+				else:
+					ship.scale = Vector3.ONE * CampaignData.ORE_CARRIER["size"]
+				game.add_child(ship)
+				ship.global_position = Vector3((i - 1.5) * row[2] * 2.0, row[1], row[0])
+	if args.size() > 2 and args[2] == "explode":
+		# The lineup, then every ship shot down at once: numbered frames through
+		# the burst (2, 5, 9, 14, 21, 30 frames after), to judge the explosion.
+		for i in 20:
+			await get_tree().process_frame
+		for node in get_tree().get_nodes_in_group("aliens"):
+			node._explode()
+		var at := 0
+		for n in [2, 5, 9, 14, 21, 30]:
+			while at < n:
+				await get_tree().process_frame
+				at += 1
+			get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_%d.png" % n)))
+		get_tree().quit()
+		return
+	if args.size() > 2 and args[2] == "recoil":
+		# Beside the turret, one shot: numbered frames through the kick and back.
+		game.set("_to_spawn", 0)
+		var recoil_cam: Camera3D = game.get_node("Camera3D")
+		# Game re-aims the turret at the reticle and settles the camera every
+		# frame; this shot sets both itself. (The turret keeps processing.)
+		game.set_process(false)
+		recoil_cam.global_position = Vector3(1.2, 2.3, 3.6)
+		recoil_cam.look_at(Vector3(-0.9, 1.4, 7.4), Vector3.UP)
+		game.get_node("UI").visible = false
+		for i in 20:
+			await get_tree().process_frame
+		var turret: Node3D = game.get_node("Turret")
+		turret.aim_at(Vector3(-14.0, 3.0, 2.0))
+		await get_tree().process_frame
+		turret.try_fire()
+		var at := 0
+		for n in [0, 1, 2, 3, 5, 9, 14]:
+			while at < n:
+				await get_tree().process_frame
+				at += 1
+			get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_%d.png" % n)))
+		get_tree().quit()
+		return
 	if args.size() > 3 and args[3] == "top":
 		# Straight down, so a hull's long axis is plain to see against its heading.
 		var camera: Camera3D = game.get_node("Camera3D")

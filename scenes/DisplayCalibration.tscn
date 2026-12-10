@@ -60,7 +60,7 @@ theme_override_font_sizes/font_size = 28
 theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
 theme_override_constants/outline_size = 4
-text = "ปรับการแสดงผลให้เข้ากับสถานที่"
+text = "ตั้งค่าสำหรับเจ้าหน้าที่"
 
 [node name="Subheading" type="Label" parent="."]
 offset_left = 24.0
@@ -71,7 +71,7 @@ theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.8, 0.87, 1, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
 theme_override_constants/outline_size = 3
-text = "สำหรับเจ้าหน้าที่ · ปรับขณะยืนหน้าตู้ใต้แสงไฟจริง ดูจากระยะที่เด็กยืน แล้วกด บันทึก"
+text = "เลือกแท็บด้านขวา · ปรับการแสดงผลขณะยืนหน้าตู้ใต้แสงไฟจริง ดูจากระยะที่เด็กยืน แล้วกด บันทึก"
 
 [node name="Pattern" type="PanelContainer" parent="."]
 offset_left = 24.0
@@ -180,13 +180,17 @@ offset_bottom = 560.0
 theme_override_styles/panel = SubResource("StyleBox_card")
 
 [node name="Box" type="VBoxContainer" parent="Controls"]
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
-; Filled by DisplayCalibration.gd, one row per display setting: its name (Thai,
-; with the game.cfg key under it), a slider and the value.
+; One tab per game.cfg section (display, alien size, timing), built by the script.
+[node name="Tabs" type="HBoxContainer" parent="Controls/Box"]
+theme_override_constants/separation = 8
+
+; Filled by DisplayCalibration.gd, one row per setting on the tab showing: its
+; name (Thai, with the game.cfg key under it), a slider and the value.
 [node name="Grid" type="GridContainer" parent="Controls/Box"]
 theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 8
+theme_override_constants/v_separation = 2
 columns = 3
 
 [node name="Readout" type="Label" parent="Controls/Box"]
