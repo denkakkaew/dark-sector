@@ -96,6 +96,8 @@ var velocity: Vector3 = Vector3.ZERO
 var _facing: Vector3 = Vector3.ZERO
 var flight_mode: FlightMode = FlightMode.DIRECT
 var _destroyed: bool = false
+## It got through: past the line, never shot down.
+var escaped: bool = false
 var _hits_taken: int = 0
 # The armour shell's authored strength, remembered so damage can fade it towards
 # nothing from whatever the scene set it to.
@@ -312,6 +314,10 @@ func _physics_process(delta: float) -> void:
 	# sidestep that keeps it off another ship, which it makes without turning.
 	_steer(global_position - previous - aside, delta)
 	if global_position.z >= EARTH_Z:
+		# Done before the signal (ticket 32): from here a laser can no longer
+		# shoot it down, so an escaped ship can't also count as a kill.
+		_destroyed = true
+		escaped = true
 		got_through.emit()
 		queue_free()
 

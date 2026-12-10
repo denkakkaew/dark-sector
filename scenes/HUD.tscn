@@ -1,8 +1,13 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/HUD.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/EdgePulse.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/EnergyMeter.tscn" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/star_stud.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/pause.svg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/timer.svg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/saucer.svg" id="7"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="8"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_card"]
 content_margin_left = 44.0
@@ -51,6 +56,60 @@ width = 8
 height = 64
 fill_to = Vector2(0, 1)
 
+; The battle HUD's cards (tickets 25-34, after planning/4. Gameplay): a dark,
+; near-opaque navy with a blue rim, so their words read over any sky (ticket 13).
+[sub_resource type="StyleBoxFlat" id="StyleBox_hud"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.04, 0.07, 0.18, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.68, 1, 0.9)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_disc"]
+bg_color = Color(0.32, 0.22, 0.62, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.78, 0.66, 1, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_pause"]
+bg_color = Color(0.04, 0.07, 0.18, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.68, 1, 0.9)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_pause_down"]
+bg_color = Color(0.12, 0.22, 0.45, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.6, 0.85, 1, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
 [node name="HUD" type="Control"]
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -63,6 +122,9 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("2")
 
+; The dark strip behind the top bar (ticket 13): solid along the bar, fading out
+; below it, so the bar's words never sit straight on a bright sky. HUD.gd sets
+; its strength from Config's display.hud_backing.
 [node name="Backing" type="TextureRect" parent="."]
 anchor_right = 1.0
 offset_bottom = 84.0
@@ -71,62 +133,302 @@ texture = SubResource("GradientTexture_backing")
 expand_mode = 1
 stretch_mode = 0
 
+; The top row, after the reference: scene top-left, energy top-centre, score
+; then pause top-right, the clock under the pause button.
 [node name="TopBar" type="Control" parent="."]
 anchor_right = 1.0
-offset_left = 28.0
-offset_top = 16.0
-offset_right = -28.0
-offset_bottom = 56.0
+offset_bottom = 120.0
 mouse_filter = 2
 
-; The energy meter shared with the quiz (ticket 14), a little taller than the
-; bar, so it hangs a few pixels over the bar's edges.
-[node name="EnergyMeter" parent="TopBar" instance=ExtResource("3")]
-offset_top = -6.0
-offset_right = 300.0
-offset_bottom = 46.0
-
-[node name="CentreGroup" type="HBoxContainer" parent="TopBar"]
-anchor_left = 0.5
-anchor_right = 0.5
-anchor_bottom = 1.0
-grow_horizontal = 2
+[node name="ScenePanel" type="PanelContainer" parent="TopBar"]
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 286.0
+offset_bottom = 62.0
 mouse_filter = 2
-theme_override_constants/separation = 28
+theme_override_styles/panel = SubResource("StyleBox_hud")
 
-[node name="SceneLabel" type="Label" parent="TopBar/CentreGroup"]
+[node name="Row" type="HBoxContainer" parent="TopBar/ScenePanel"]
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Disc" type="PanelContainer" parent="TopBar/ScenePanel/Row"]
+custom_minimum_size = Vector2(40, 40)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_disc")
+
+[node name="Number" type="Label" parent="TopBar/ScenePanel/Row/Disc"]
 theme_override_font_sizes/font_size = 22
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 4
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Words" type="VBoxContainer" parent="TopBar/ScenePanel/Row"]
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = -4
+
+[node name="Mission" type="Label" parent="TopBar/ScenePanel/Row/Words"]
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.72, 0.84, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "ด่าน 1 จาก 4"
+
+[node name="SceneLabel" type="Label" parent="TopBar/ScenePanel/Row/Words"]
+theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(1, 0.94, 0.78, 1)
-text = "ด่าน 1·ISS"
-vertical_alignment = 1
-
-[node name="TimerLabel" type="Label" parent="TopBar/CentreGroup"]
-theme_override_font_sizes/font_size = 22
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
-theme_override_constants/outline_size = 6
-theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
-text = "0:00"
-vertical_alignment = 1
+theme_override_constants/outline_size = 4
+text = "ISS"
 
-[node name="ScoreLabel" type="Label" parent="TopBar"]
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 0
+; The energy meter shared with the quiz (ticket 14), top-centre as in the
+; reference.
+[node name="EnergyMeter" parent="TopBar" instance=ExtResource("3")]
+offset_left = 318.0
+offset_top = 10.0
+offset_right = 778.0
+offset_bottom = 62.0
+
+[node name="ScorePanel" type="PanelContainer" parent="TopBar"]
+offset_left = 812.0
+offset_top = 10.0
+offset_right = 1068.0
+offset_bottom = 62.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_hud")
+
+[node name="Row" type="HBoxContainer" parent="TopBar/ScorePanel"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Star" type="TextureRect" parent="TopBar/ScorePanel/Row"]
+custom_minimum_size = Vector2(32, 32)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Words" type="VBoxContainer" parent="TopBar/ScorePanel/Row"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = -6
+
+[node name="Caption" type="Label" parent="TopBar/ScorePanel/Row/Words"]
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.72, 0.84, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "คะแนน"
+
+[node name="ScoreLabel" type="Label" parent="TopBar/ScorePanel/Row/Words"]
 theme_override_font_sizes/font_size = 24
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
 theme_override_constants/outline_size = 6
 theme_override_colors/font_color = Color(1, 0.87, 0.35, 1)
-text = "คะแนน 0"
-horizontal_alignment = 2
-vertical_alignment = 1
+text = "0"
+
+; Pause (ticket 30): the reference's square button, far top-right. It takes the
+; touch, so tapping it never fires the turret.
+[node name="PauseButton" type="Button" parent="TopBar"]
+offset_left = 1080.0
+offset_top = 10.0
+offset_right = 1140.0
+offset_bottom = 62.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBox_pause")
+theme_override_styles/hover = SubResource("StyleBox_pause")
+theme_override_styles/pressed = SubResource("StyleBox_pause_down")
+icon = ExtResource("5")
+icon_alignment = 1
+expand_icon = true
+
+[node name="TimerPanel" type="PanelContainer" parent="TopBar"]
+offset_left = 996.0
+offset_top = 70.0
+offset_right = 1140.0
+offset_bottom = 112.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_hud")
+
+[node name="Row" type="HBoxContainer" parent="TopBar/TimerPanel"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Clock" type="TextureRect" parent="TopBar/TimerPanel/Row"]
+custom_minimum_size = Vector2(26, 26)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TimerLabel" type="Label" parent="TopBar/TimerPanel/Row"]
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 5
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+text = "1:00"
+
+; The combo (ticket 28), down the right side: shown from x2 up; a milestone pops
+; its bonus underneath.
+[node name="ComboPanel" type="VBoxContainer" parent="."]
+offset_left = 968.0
+offset_top = 176.0
+offset_right = 1140.0
+offset_bottom = 326.0
+mouse_filter = 2
+theme_override_constants/separation = -8
+alignment = 1
+
+[node name="Caption" type="Label" parent="ComboPanel"]
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(1, 0.8, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 6
+text = "คอมโบ"
+horizontal_alignment = 1
+
+[node name="Value" type="Label" parent="ComboPanel"]
+theme_override_font_sizes/font_size = 56
+theme_override_colors/font_color = Color(1, 0.86, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 10
+text = "×2"
+horizontal_alignment = 1
+
+[node name="Milestone" type="Label" parent="ComboPanel"]
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.5, 0.95, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 6
+text = "สุดยอด! +500"
+horizontal_alignment = 1
+
+; Enemies left (ticket 29): what is still to come in this wave plus what is in
+; the air, out of the wave's size.
+[node name="EnemiesPanel" type="PanelContainer" parent="."]
+offset_left = 968.0
+offset_top = 336.0
+offset_right = 1140.0
+offset_bottom = 394.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_hud")
+
+[node name="Row" type="HBoxContainer" parent="EnemiesPanel"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Alien" type="TextureRect" parent="EnemiesPanel/Row"]
+custom_minimum_size = Vector2(38, 38)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Words" type="VBoxContainer" parent="EnemiesPanel/Row"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = -6
+
+[node name="Caption" type="Label" parent="EnemiesPanel/Row/Words"]
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.72, 0.84, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "ศัตรูเหลือ"
+
+[node name="Count" type="Label" parent="EnemiesPanel/Row/Words"]
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 5
+text = "0 / 0"
+
+; SHIELD, BOOST and NUKE (tickets 25-27), bottom-right as in the reference;
+; HUD.gd builds the three ItemButtons in here.
+[node name="Items" type="HBoxContainer" parent="."]
+offset_left = 792.0
+offset_top = 506.0
+offset_right = 1144.0
+offset_bottom = 640.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 2
 
 [node name="Popups" type="Control" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
+
+; The NUKE's white flash over the whole screen.
+[node name="Flash" type="ColorRect" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+
+; Pause (tickets 30-31): the battle frozen behind a dim, RESUME and a two-tap
+; EXIT to the title (the run is discarded, nothing goes on the board).
+[node name="PausePanel" type="Control" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("8")
+
+[node name="Dim" type="ColorRect" parent="PausePanel"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0.02, 0.68)
+
+[node name="Center" type="CenterContainer" parent="PausePanel"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="PausePanel/Center"]
+custom_minimum_size = Vector2(460, 0)
+theme_type_variation = &"MenuCard"
+
+[node name="Box" type="VBoxContainer" parent="PausePanel/Center/Card"]
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="PausePanel/Center/Card/Box"]
+theme_override_font_sizes/font_size = 38
+theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
+text = "หยุดชั่วคราว"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="PausePanel/Center/Card/Box"]
+custom_minimum_size = Vector2(320, 70)
+size_flags_horizontal = 4
+focus_mode = 0
+theme_type_variation = &"GoldPill"
+theme_override_font_sizes/font_size = 30
+text = "▶  เล่นต่อ"
+
+[node name="ExitButton" type="Button" parent="PausePanel/Center/Card/Box"]
+custom_minimum_size = Vector2(320, 62)
+size_flags_horizontal = 4
+focus_mode = 0
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 24
+text = "กลับหน้าแรก"
+
+[node name="ExitHint" type="Label" parent="PausePanel/Center/Card/Box"]
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(1, 0.62, 0.55, 1)
+text = "แตะอีกครั้งเพื่อออก
+คะแนนรอบนี้จะไม่ถูกบันทึก"
+horizontal_alignment = 1
 
 [node name="GameOverPanel" type="Control" parent="."]
 anchor_right = 1.0

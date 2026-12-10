@@ -121,7 +121,7 @@ func test_the_strip_behind_the_top_bar_follows_the_setting() -> void:
 
 func test_the_top_bar_words_are_outlined() -> void:
 	var hud := _hud()
-	for path in ["TopBar/CentreGroup/SceneLabel", "TopBar/CentreGroup/TimerLabel", "TopBar/ScoreLabel",
+	for path in ["TopBar/ScenePanel/Row/Words/SceneLabel", "TopBar/TimerPanel/Row/TimerLabel", "TopBar/ScorePanel/Row/Words/ScoreLabel",
 			"TopBar/EnergyMeter/Row/Words/Label", "TopBar/EnergyMeter/Row/Percent"]:
 		assert_int((hud.get_node(path) as Label).get_theme_constant("outline_size")) \
 			.override_failure_message("%s has no outline" % path) \

@@ -49,7 +49,9 @@ func _ready() -> void:
 		longest = maxf(longest, _add_sparks(12, 0.55))
 	_light.light_energy = LIGHT_ENERGY * (1.0 if kind == Kind.EXPLOSION else 0.4)
 	_light.omni_range = 5.0 * size
-	get_tree().create_timer(longest + 0.15).timeout.connect(queue_free)
+	# Pause-aware (`process_always` false): a paused battle keeps its explosions
+	# frozen mid-burst instead of quietly tidying them away (ticket 30).
+	get_tree().create_timer(longest + 0.15, false).timeout.connect(queue_free)
 	# Deferred: the caller places this node right after adding it, and particles
 	# emit in world space from wherever the node is when they start.
 	_start.call_deferred()

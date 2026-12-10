@@ -102,6 +102,69 @@ const DEFAULTS := {
 			"doc": "How much bigger than its model every alien ship flies (hit box, explosion and clearance follow). 1 = the models' own size (the default; 1.6 makes them easy to spot on a big screen).",
 		},
 	},
+	# Non-audio feedback (ticket 34): what a child sees when the hall is too loud
+	# to hear the game.
+	"feedback": {
+		"shake": {
+			"default": 1.0, "min": 0.0, "max": 1.0,
+			"doc": "Strength of the camera shake on kills, big kills and leaks (ticket 34). 1 = the tuned, restrained shake; 0 = none, for reduced motion.",
+		},
+		"popup_scale": {
+			"default": 1.4, "min": 0.8, "max": 2.0,
+			"doc": "Size of the score numbers that pop where a ship is shot down (and the red energy loss), so they read without sound. 1 = 30 px.",
+		},
+		"popup_seconds": {
+			"default": 1.1, "min": 0.5, "max": 2.0,
+			"doc": "How long a score number stays up as it rises and fades.",
+		},
+	},
+	# The battle's items (tickets 25-27, 43-44): fixed charges each scene, not
+	# carried over. SHIELD and BOOST work on a tap; NUKE needs a hold.
+	"items": {
+		"shield_charges": {
+			"default": 2, "min": 0, "max": 5,
+			"doc": "SHIELD uses each scene. While it is up, aliens that get through cost no energy.",
+		},
+		"boost_charges": {
+			"default": 2, "min": 0, "max": 5,
+			"doc": "BOOST uses each scene. While it runs, the turret fires faster.",
+		},
+		"nuke_charges": {
+			"default": 1, "min": 0, "max": 5,
+			"doc": "NUKE uses each scene. It destroys every alien in the air, scored as normal kills.",
+		},
+		"shield_seconds": {
+			"default": 6.0, "min": 2.0, "max": 20.0,
+			"doc": "How long one SHIELD lasts.",
+		},
+		"boost_seconds": {
+			"default": 6.0, "min": 2.0, "max": 20.0,
+			"doc": "How long one BOOST lasts.",
+		},
+		"boost_fire_rate": {
+			"default": 2.0, "min": 1.2, "max": 4.0,
+			"doc": "How many times faster the turret fires during a BOOST.",
+		},
+		"nuke_hold_seconds": {
+			"default": 1.0, "min": 0.5, "max": 3.0,
+			"doc": "How long NUKE must be held down to go off, so an accidental touch never fires it.",
+		},
+	},
+	# The combo (ticket 28): kills in quick succession, worth a bonus at milestones.
+	"combo": {
+		"window_seconds": {
+			"default": 2.0, "min": 0.5, "max": 5.0,
+			"doc": "A kill within this many seconds of the last one adds to the combo; a longer gap (or an alien getting through) resets it.",
+		},
+		"milestone_every": {
+			"default": 5, "min": 2, "max": 20,
+			"doc": "Every this-many in a row is a milestone: a bonus and a big 'great!' pop.",
+		},
+		"bonus_per_step": {
+			"default": 50, "min": 0, "max": 500,
+			"doc": "Milestone bonus per combo step: at x10 with 50, the bonus is +500. 0 = combo shown but worth no points.",
+		},
+	},
 	"testing": {
 		"quiz_seed": {
 			"default": 0, "min": 1, "max": 2147483647, "off": true,

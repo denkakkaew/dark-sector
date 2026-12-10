@@ -18,6 +18,16 @@ signal scene_started(index: int)
 ## The scene's wave is over. `timed_out` is true when the scene's time limit
 ## ran out rather than the wave being flown out — see CampaignData's `time_limit`.
 signal scene_cleared(index: int, timed_out: bool)
+## The item charges left changed (a use, or a new scene's refill).
+signal items_changed
+## An item's effect started or ran out: SHIELD or BOOST.
+signal item_effect_changed(kind: String, active: bool)
+## An alien got through while the SHIELD was up: no energy lost.
+signal leak_blocked
+## The combo count changed (0 = no combo).
+signal combo_changed(combo: int)
+## A combo milestone: the count reached and the bonus it paid.
+signal combo_milestone(combo: int, bonus: int)
 
 const MAX_ENERGY: float = 100.0
 ## Energy lost per alien that gets through — five leaks end a full bar.
@@ -62,6 +72,20 @@ var difficulty: Difficulty = Difficulty.MEDIUM
 ## True between `start_scene()` and the scene or the run ending. Gates both timers.
 var scene_running: bool = false
 
+## The battle's items (tickets 25-27, 43): how many uses of each are left this
+## scene. Refilled from Config's `items` charges at every `start_scene()`, so
+## nothing carries over between scenes.
+const ITEMS: PackedStringArray = ["shield", "boost", "nuke"]
+var items := {"shield": 0, "boost": 0, "nuke": 0}
+## Seconds of SHIELD and BOOST still to run; 0 = off. Game time, so a pause
+## freezes them with everything else.
+var shield_left: float = 0.0
+var boost_left: float = 0.0
+## The combo (ticket 28): kills in a row, each within Config's window of the last.
+const COMBO_CAP: int = 99
+var combo: int = 0
+var _last_kill_at: float = -1000.0
+
 ## The variant each scene handed out last time it was played, keyed by scene
 ## index. Deliberately *not* cleared by `reset_campaign()` — like `player_name`,
 ## it belongs to the kiosk rather than to the run, and its whole job is to stop
@@ -98,6 +122,9 @@ func tick(delta: float) -> void:
 	if not scene_running:
 		return
 	elapsed_time += delta
+	_run_item_effects(delta)
+	if combo > 0 and elapsed_time - _last_kill_at > Config.get_float("combo", "window_seconds"):
+		_set_combo(0)
 	scene_time_left = maxf(0.0, scene_time_left - delta)
 	if scene_time_left <= 0.0:
 		complete_scene(true)
@@ -115,6 +142,7 @@ func reset_campaign() -> void:
 	quiz_variant = 0
 	quiz_answer_order = []
 	scene_running = false
+	_reset_battle_extras()
 	score_changed.emit(score)
 	energy_changed.emit(energy, MAX_ENERGY)
 
@@ -123,6 +151,10 @@ func start_scene(index: int) -> void:
 	scene_index = clampi(index, 1, CampaignData.count())
 	scene_time_left = CampaignData.wave(scene_index)["time_limit"]
 	scene_running = true
+	_reset_battle_extras()
+	for kind in ITEMS:
+		items[kind] = Config.get_int("items", kind + "_charges")
+	items_changed.emit()
 	scene_started.emit(scene_index)
 	# Re-announce so a HUD that was built after the state changed shows the
 	# current values rather than its placeholder ones.
@@ -263,15 +295,113 @@ func set_energy(fraction: float) -> void:
 	energy_changed.emit(energy, MAX_ENERGY)
 
 
-## An alien got through. Drains the bar and ends the run when it empties.
-func take_damage(amount: float = LEAK_DAMAGE) -> void:
+## An alien got through. Drains the bar and ends the run when it empties —
+## unless the SHIELD is up, which takes the hit instead (ticket 25). Returns the
+## energy actually lost, so the caller shows a loss only when there was one.
+## Either way the combo is broken: a ship got past.
+func take_damage(amount: float = LEAK_DAMAGE) -> float:
 	if not scene_running:
-		return
+		return 0.0
+	_set_combo(0)
+	if is_shielded():
+		leak_blocked.emit()
+		return 0.0
 	energy = maxf(0.0, energy - amount)
 	damage_taken.emit(amount)
 	energy_changed.emit(energy, MAX_ENERGY)
 	if energy <= 0.0:
 		end_run()
+	return amount
+
+
+# ---- Items (tickets 25-27, 43) -------------------------------------------------
+
+## Spend one use of an item. False (and nothing happens) when none is left, the
+## scene isn't running, or SHIELD/BOOST is already running — one of each at a
+## time. Starting SHIELD or BOOST runs its effect; NUKE's is the battle's to do.
+func use_item(kind: String) -> bool:
+	if not scene_running or items.get(kind, 0) <= 0 or is_active(kind):
+		return false
+	items[kind] -= 1
+	items_changed.emit()
+	if kind == "shield":
+		shield_left = Config.get_float("items", "shield_seconds")
+		item_effect_changed.emit(kind, true)
+	elif kind == "boost":
+		boost_left = Config.get_float("items", "boost_seconds")
+		item_effect_changed.emit(kind, true)
+	return true
+
+
+func is_active(kind: String) -> bool:
+	return (kind == "shield" and shield_left > 0.0) or (kind == "boost" and boost_left > 0.0)
+
+
+func is_shielded() -> bool:
+	return shield_left > 0.0
+
+
+## How far through its run an active SHIELD or BOOST is, 1 (just started) to 0.
+func item_fraction_left(kind: String) -> float:
+	if kind == "shield":
+		return shield_left / Config.get_float("items", "shield_seconds")
+	if kind == "boost":
+		return boost_left / Config.get_float("items", "boost_seconds")
+	return 0.0
+
+
+func _run_item_effects(delta: float) -> void:
+	if shield_left > 0.0:
+		shield_left = maxf(0.0, shield_left - delta)
+		if shield_left == 0.0:
+			item_effect_changed.emit("shield", false)
+	if boost_left > 0.0:
+		boost_left = maxf(0.0, boost_left - delta)
+		if boost_left == 0.0:
+			item_effect_changed.emit("boost", false)
+
+
+# ---- Combo (ticket 28) -----------------------------------------------------------
+
+## A ship was shot down. Within Config's window of the last kill it adds to the
+## combo, else the combo starts again at 1; every `milestone_every` in a row
+## pays `bonus_per_step` times the combo, once.
+func register_kill() -> void:
+	if not scene_running:
+		return
+	var window := Config.get_float("combo", "window_seconds")
+	var next := combo + 1 if combo > 0 and elapsed_time - _last_kill_at <= window else 1
+	_last_kill_at = elapsed_time
+	_set_combo(mini(next, COMBO_CAP))
+	var every := Config.get_int("combo", "milestone_every")
+	if combo > 1 and combo % every == 0:
+		var bonus := Config.get_int("combo", "bonus_per_step") * combo
+		add_score(bonus)
+		combo_milestone.emit(combo, bonus)
+
+
+func _set_combo(value: int) -> void:
+	if value == combo:
+		return
+	combo = value
+	combo_changed.emit(combo)
+
+
+## Items, effects and combo back to nothing: a new scene, or a new run.
+func _reset_battle_extras() -> void:
+	var shield_was := shield_left > 0.0
+	var boost_was := boost_left > 0.0
+	shield_left = 0.0
+	boost_left = 0.0
+	for kind in ITEMS:
+		items[kind] = 0
+	_last_kill_at = -1000.0
+	_set_combo(0)
+	if shield_was:
+		item_effect_changed.emit("shield", false)
+	if boost_was:
+		item_effect_changed.emit("boost", false)
+	items_changed.emit()
 
 
 func energy_fraction() -> float:

@@ -96,6 +96,37 @@ func _ready() -> void:
 					ship.scale = Vector3.ONE * CampaignData.ORE_CARRIER["size"]
 				game.add_child(ship)
 				ship.global_position = Vector3((i - 1.5) * row[2] * 2.0, row[1], row[0])
+	if args.size() > 2 and args[2] == "hud":
+		# The battle HUD in the reference's moment: a wave in flight, combo x12,
+		# 18/25 left, a SHIELD running, BOOST spent, NUKE half-held; then the
+		# pause menu, and with EXIT armed. Saves _play, _pause and _exit.
+		var hud: Control = game.get_node("UI/HUD")
+		for i in 150:
+			await get_tree().process_frame
+		game.use_item("shield")
+		game.use_item("boost")
+		GameState.tick(1.5)
+		for n in 12:
+			GameState.register_kill()
+		hud.show_enemies(18, 25)
+		var nuke: ItemButton = hud.item_button("nuke")
+		nuke.press()
+		nuke._process(Config.get_float("items", "nuke_hold_seconds") * 0.55)
+		nuke.set_process(false)
+		for i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_play.png")))
+		hud.press_pause()
+		for i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_pause.png")))
+		hud.exit_target = func() -> void: pass
+		hud.press_exit()
+		for i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_exit.png")))
+		get_tree().quit()
+		return
 	if args.size() > 2 and args[2] == "explode":
 		# The lineup, then every ship shot down at once: numbered frames through
 		# the burst (2, 5, 9, 14, 21, 30 frames after), to judge the explosion.

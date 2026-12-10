@@ -379,3 +379,114 @@ func test_resetting_a_campaign_starts_from_a_defined_variant() -> void:
 	state.reset_campaign()
 	assert_int(state.quiz_variant).is_equal(0)
 	assert_int(state.quiz_answer_order.size()).is_equal(0)
+
+
+# ---- Items (tickets 25-27, 43) -----------------------------------------------------
+
+func after_test() -> void:
+	Config.reset_to_defaults()
+
+
+func test_every_scene_starts_with_the_set_charges_and_nothing_carries_over() -> void:
+	var state := _make_state()
+	assert_int(state.items["shield"]).is_equal(Config.get_int("items", "shield_charges"))
+	assert_int(state.items["boost"]).is_equal(Config.get_int("items", "boost_charges"))
+	assert_int(state.items["nuke"]).is_equal(Config.get_int("items", "nuke_charges"))
+	state.use_item("nuke")
+	state.use_item("shield")
+	state.start_scene(2)
+	assert_int(state.items["nuke"]).is_equal(Config.get_int("items", "nuke_charges"))
+	assert_int(state.items["shield"]).is_equal(Config.get_int("items", "shield_charges"))
+
+
+func test_using_an_item_spends_a_charge_and_stops_at_none() -> void:
+	var state := _make_state()
+	var changes := [0]
+	state.items_changed.connect(func() -> void: changes[0] += 1)
+	assert_bool(state.use_item("nuke")).is_true()
+	assert_int(state.items["nuke"]).is_equal(0)
+	assert_bool(state.use_item("nuke")).is_false()
+	assert_int(changes[0]).is_equal(1)
+
+
+func test_one_shield_at_a_time_and_it_runs_for_its_seconds_of_game_time() -> void:
+	var state := _make_state()
+	assert_bool(state.use_item("shield")).is_true()
+	assert_bool(state.is_shielded()).is_true()
+	# A second tap while it is up does nothing and costs nothing.
+	assert_bool(state.use_item("shield")).is_false()
+	assert_int(state.items["shield"]).is_equal(Config.get_int("items", "shield_charges") - 1)
+	state.tick(Config.get_float("items", "shield_seconds") - 0.5)
+	assert_bool(state.is_shielded()).is_true()
+	state.tick(1.0)
+	assert_bool(state.is_shielded()).is_false()
+
+
+func test_a_leak_under_the_shield_costs_no_energy() -> void:
+	var state := _make_state()
+	var blocked := [0]
+	state.leak_blocked.connect(func() -> void: blocked[0] += 1)
+	state.use_item("shield")
+	assert_float(state.take_damage()).is_equal(0.0)
+	assert_float(state.energy).is_equal(state.MAX_ENERGY)
+	assert_int(blocked[0]).is_equal(1)
+	state.tick(Config.get_float("items", "shield_seconds") + 0.1)
+	assert_float(state.take_damage()).is_equal(state.LEAK_DAMAGE)
+	assert_float(state.energy).is_equal(state.MAX_ENERGY - state.LEAK_DAMAGE)
+
+
+func test_boost_runs_and_ends_with_a_signal() -> void:
+	var state := _make_state()
+	var events: Array = []
+	state.item_effect_changed.connect(func(kind: String, active: bool) -> void: events.append([kind, active]))
+	state.use_item("boost")
+	state.tick(Config.get_float("items", "boost_seconds") + 0.1)
+	assert_array(events).is_equal([["boost", true], ["boost", false]])
+
+
+# ---- Combo (ticket 28) -------------------------------------------------------------
+
+func test_kills_close_together_build_a_combo() -> void:
+	var state := _make_state()
+	for n in 4:
+		state.register_kill()
+		state.tick(0.5)
+	assert_int(state.combo).is_equal(4)
+
+
+func test_a_gap_longer_than_the_window_resets_the_combo() -> void:
+	var state := _make_state()
+	state.register_kill()
+	state.register_kill()
+	state.tick(Config.get_float("combo", "window_seconds") + 0.1)
+	assert_int(state.combo).is_equal(0)
+	state.register_kill()
+	assert_int(state.combo).is_equal(1)
+
+
+func test_a_leak_breaks_the_combo() -> void:
+	var state := _make_state()
+	state.register_kill()
+	state.register_kill()
+	state.take_damage()
+	assert_int(state.combo).is_equal(0)
+
+
+func test_a_milestone_pays_its_bonus_exactly_once() -> void:
+	var state := _make_state()
+	var milestones: Array = []
+	state.combo_milestone.connect(func(combo: int, bonus: int) -> void: milestones.append([combo, bonus]))
+	var every := Config.get_int("combo", "milestone_every")
+	for n in every:
+		state.register_kill()
+	var bonus := Config.get_int("combo", "bonus_per_step") * every
+	assert_array(milestones).is_equal([[every, bonus]])
+	assert_int(state.score).is_equal(bonus)
+
+
+func test_the_combo_is_capped() -> void:
+	var state := _make_state()
+	Config.set_value("combo", "bonus_per_step", 0)
+	for n in state.COMBO_CAP + 20:
+		state.register_kill()
+	assert_int(state.combo).is_equal(state.COMBO_CAP)

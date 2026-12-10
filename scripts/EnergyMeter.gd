@@ -26,6 +26,7 @@ const SLIDE_SECONDS := 0.25
 
 var _fill: StyleBoxFlat
 var _tween: Tween
+var _blink: Tween
 
 
 func _ready() -> void:
@@ -61,9 +62,13 @@ func show_energy(energy: float, max_energy: float, animate: bool = true, seconds
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-## A red blink, for a ship getting through.
+## A red blink, for a ship getting through. A new blink replaces one still
+## running, rather than two tweens fighting over the bar's colour.
 func flash() -> void:
+	if _blink != null and _blink.is_valid():
+		_blink.kill()
 	var blink := create_tween()
+	_blink = blink
 	blink.tween_property(_bar, "modulate", Color(1.8, 0.5, 0.45), 0.06)
 	blink.tween_property(_bar, "modulate", Color.WHITE, 0.35)
 

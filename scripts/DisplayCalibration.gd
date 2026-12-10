@@ -22,6 +22,12 @@ extends Control
 const SECTIONS := {
 	"display": ["brightness", "contrast", "saturation", "shadow_lift", "alien_rim", "alien_glow", "hud_backing"],
 	"aliens": ["scale"],
+	"items": [
+		"shield_charges", "boost_charges", "nuke_charges",
+		"shield_seconds", "boost_seconds", "boost_fire_rate", "nuke_hold_seconds",
+	],
+	"combo": ["window_seconds", "milestone_every", "bonus_per_step"],
+	"feedback": ["shake", "popup_scale", "popup_seconds"],
 	"timing": [
 		"briefing_min_read_seconds", "briefing_countdown_seconds", "briefing_auto_advance_seconds",
 		"quiz_min_read_seconds", "quiz_countdown_seconds", "quiz_auto_advance_seconds",
@@ -29,7 +35,10 @@ const SECTIONS := {
 	],
 }
 ## The tabs' Thai names, in order.
-const TABS := {"display": "การแสดงผล", "aliens": "ยานต่างดาว", "timing": "เวลา"}
+const TABS := {
+	"display": "การแสดงผล", "aliens": "ยานต่างดาว", "items": "ไอเทม",
+	"combo": "คอมโบ", "feedback": "เอฟเฟกต์", "timing": "เวลา",
+}
 ## The display keys (the first tab), as the screen began with them.
 const KEYS: Array[String] = ["brightness", "contrast", "saturation", "shadow_lift", "alien_rim", "alien_glow", "hud_backing"]
 const NAMES := {
@@ -48,11 +57,25 @@ const NAMES := {
 	"quiz_countdown_seconds": "คำถาม: นับถอยหลัง",
 	"quiz_auto_advance_seconds": "คำถาม: ไปต่อเอง",
 	"staff_hold_seconds": "กดค้างเปิดหน้านี้",
+	"shield_charges": "โล่ ต่อด่าน",
+	"boost_charges": "ยิงรัว ต่อด่าน",
+	"nuke_charges": "ระเบิดใหญ่ ต่อด่าน",
+	"shield_seconds": "โล่อยู่นาน",
+	"boost_seconds": "ยิงรัวนาน",
+	"boost_fire_rate": "ยิงรัวเร็วขึ้น (เท่า)",
+	"nuke_hold_seconds": "กดค้างระเบิดใหญ่",
+	"window_seconds": "คอมโบต้องยิงภายใน",
+	"milestone_every": "โบนัสทุก ๆ",
+	"bonus_per_step": "โบนัสต่อคอมโบ",
+	"shake": "จอสั่น",
+	"popup_scale": "ขนาดตัวเลขคะแนน",
+	"popup_seconds": "ตัวเลขคะแนนอยู่นาน",
 }
 ## A hint under a name, where the direction isn't obvious.
 const HINTS := {
 	"shadow_lift": "น้อย = เงาสว่างขึ้น",
 	"scale": "ใหญ่ = ยิงง่ายขึ้น",
+	"shake": "0 = ไม่สั่น",
 }
 const OFF_TEXT := "ปิด"
 ## Steps in the grey ramp (0 = black, last = white).
@@ -76,10 +99,10 @@ var section := "display"
 var _tab_buttons := {}
 
 @onready var _ramp: HBoxContainer = $Pattern/Box/Ramp
-@onready var _tabs: HBoxContainer = $Controls/Box/Tabs
+@onready var _tabs: HFlowContainer = $Controls/Box/Tabs
 @onready var _grid: GridContainer = $Controls/Box/Grid
 @onready var _readout: Label = $Controls/Box/Readout
-@onready var _path: Label = $Controls/Box/Path
+@onready var _path: Label = $Path
 @onready var _status: Label = $Status
 @onready var _save_button: Button = $Buttons/SaveButton
 @onready var _defaults_button: Button = $Buttons/DefaultsButton
@@ -195,9 +218,9 @@ func _build_tabs() -> void:
 		tab.button_group = group
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.theme_type_variation = &"ChoicePill"
-		tab.custom_minimum_size = Vector2(0, 40)
+		tab.custom_minimum_size = Vector2(150, 36)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.add_theme_font_size_override("font_size", 18)
+		tab.add_theme_font_size_override("font_size", 17)
 		tab.set_pressed_no_signal(name == section)
 		tab.pressed.connect(show_section.bind(name))
 		_tabs.add_child(tab)
@@ -223,6 +246,8 @@ func _value_text(key: String, value: float) -> String:
 		return OFF_TEXT
 	if key.ends_with("_seconds"):
 		return ("%d วิ" % roundi(value)) if typeof(spec["default"]) == TYPE_INT or value >= 10.0 else ("%.1f วิ" % value)
+	if typeof(spec["default"]) == TYPE_INT:
+		return "%d" % roundi(value)
 	return "%.2f" % value
 
 
@@ -260,7 +285,7 @@ func _build_rows() -> void:
 		slider.min_value = float(spec["min"]) - (step if spec.get("off", false) else 0.0)
 		slider.max_value = float(spec["max"])
 		slider.step = step
-		slider.custom_minimum_size = Vector2(170, 40)
+		slider.custom_minimum_size = Vector2(170, 36)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.focus_mode = Control.FOCUS_NONE

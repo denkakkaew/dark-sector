@@ -8,10 +8,13 @@ extends Control
 
 const BANDS: int = 16
 const BAND_WIDTH: float = 7.0
-const PEAK_ALPHA: float = 0.55
-const FADE_TIME: float = 0.7
+const PEAK_ALPHA: float = 0.65
+const FADE_TIME: float = 0.9
+## The danger red (a real loss); a shielded leak pulses blue instead.
+const RED := Color(1.0, 0.18, 0.12)
 
 var _intensity: float = 0.0
+var _colour: Color = RED
 var _tween: Tween
 
 
@@ -24,7 +27,8 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
-func pulse() -> void:
+func pulse(colour: Color = RED) -> void:
+	_colour = colour
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_intensity = 1.0
@@ -47,4 +51,4 @@ func _draw() -> void:
 		var band := Rect2(Vector2(inset, inset), size - Vector2(inset, inset) * 2.0)
 		if band.size.x <= 0.0 or band.size.y <= 0.0:
 			return
-		draw_rect(band, Color(1.0, 0.18, 0.12, alpha), false, BAND_WIDTH)
+		draw_rect(band, Color(_colour, alpha), false, BAND_WIDTH)

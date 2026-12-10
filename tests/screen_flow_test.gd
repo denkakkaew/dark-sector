@@ -21,7 +21,7 @@ const REQUIRED_NODES: Dictionary = {
 		"Pattern/Box/Samples/Hud/EnergyMeter",
 		"Controls/Box/Grid",
 		"Controls/Box/Readout",
-		"Controls/Box/Path",
+		"Path",
 		"Status",
 		"Buttons/SaveButton",
 		"Buttons/DefaultsButton",

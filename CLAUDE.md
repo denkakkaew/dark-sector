@@ -97,7 +97,7 @@ When adding features, keep these three subsystems (sign-in, timer, ranking) as d
   - **Text everywhere:** `tests/readability_test.gd` walks every visible label and button caption on every screen. Each needs an outline that reaches a WCAG ratio of 4.5:1 against the text, or an opaque card behind it (fill ≥ 85 % opaque) that the text reaches 4.5:1 against, 3:1 at 24 px and up. A new label over a photo or the battle needs an outline, and a button needs a solid pill from `menu_theme.tres`: the engine default's translucent grey vanishes under glare (Results and the sign-in back button were moved onto pills for this).
   - **The shipped preset** (brightness 1.0, contrast 1.12, saturation 1.2, shadow_lift 0.85, alien_rim 0.8, hud_backing 0.7) was chosen from screenshots under a simulated 30 % glare veil. `tests/display_test.gd` holds it to the ramp rule: the ends of the calibration ramp stay apart. Brightness above 1 clips the highlights, so raise it only with that check in mind.
   - **Staff tune it at the kiosk** on `DisplayCalibration.tscn` ("ตั้งค่าสำหรับเจ้าหน้าที่"): hold the title's version stamp, drag the sliders (the screen regrades as they move), SAVE writes every section into `user://game.cfg`. It is the staff settings screen for all of `game.cfg` but `testing`.
-    - **Tabs:** display, alien size and timing, listed in `DisplayCalibration.SECTIONS`; a key added to `Config.DEFAULTS` gets a slider once it is listed there.
+    - **Tabs:** six of them, wrapping onto two rows (an `HFlowContainer`): display, alien size, items, combo, feedback (shake and score numbers) and timing, listed in `DisplayCalibration.SECTIONS`. A key added to `Config.DEFAULTS` gets a slider once it is listed there, and `tests/display_calibration_test.gd` checks that no tab runs into the buttons.
     - **Rows** are built from each key's spec. A whole-number key steps by 1. A "0 = never" key gets an extra notch on the left that reads "ปิด" and sets 0. Seconds read as seconds.
     - **Defaults:** "ค่าเริ่มต้น" resets the visible tab.
     - **The values line** shows only on the display tab, which is the one the Display Test Log records. BACK, or the idle reset taking an abandoned screen away, puts back what was there; `IdleWatch._reset()` never touches `display`, which belongs to the venue, not to a visitor. There is no PIN, by the client's decision. The tested settings go in the tracker workbook's "Display Test Log" sheet.
@@ -149,6 +149,35 @@ When adding features, keep these three subsystems (sign-in, timer, ranking) as d
 - Stay within GL-Compatibility renderer features — prefer `CPUParticles3D` over `GPUParticles3D`, avoid Forward+/Mobile-only effects.
 - **The turret, alien fleet and ISS deck are regenerated models** (3D-generator downloads, not the old Tripo/.blend sources), exported by `blender/export_rebuild.py` — **read this before the older bullets below, which describe the pipeline that made the previous versions.** The raw downloads live in `temp/` (gitignored, Godot-ignored via `temp/.gdignore`, left out of both export presets); only the exported `.glb`s under `assets/` ship, so the export cannot be re-run on a fresh checkout. Every generator model arrives **normalised to 1.0 unit on its longest side**, so real size is part of the export (`SPECS` in that script: `size`, `yaw`, or a hand-set `euler_deg` + `scale`), and glass domes are dropped by the generator. Run it headless — `"<blender>/blender.exe" --background --factory-startup --python blender/export_rebuild.py [-- name ...]` — and never via the Blender MCP with `read_factory_settings`, which unloads the MCP add-on. `blender/scene_rebuild_prompts.md` holds every image prompt and the object list for the rebuild of all four scenes.
 - The generated models are **not axis-aligned**: a ship's nose can sit 30–55° off the model's own axes, and bounds will not tell you. When a hull looks wrong in flight, don't re-derive it — `blender/make_fleet_adjust.py` builds `temp/alien_fleet_adjust.blend` (the exported ships beside a flight arrow, the turret and a ruler), a person turns/scales each ship by hand, and `blender/read_fleet_adjust.py` prints the result for `SPECS`. That is how the gunship and heavy cruiser got their `euler_deg`/`scale`.
+- **Battle HUD and mechanics (tickets 25–34, 43–44),** after `planning/4. Gameplay — the core screen (HUD).png`:
+  - **Layout:**
+    - **Top row:** the scene panel top-left, the energy meter top-centre, then the score panel and a square pause button top-right, with the clock card under the pause button.
+    - **Right side:** the combo, then ENEMIES LEFT.
+    - **Bottom-right:** SHIELD, BOOST and NUKE.
+  - **HUD process modes:** the HUD runs ALWAYS, for its cards and the pause menu. Its effect nodes (popups, edge pulse, meter, combo, items, flash) are PAUSABLE, so a pause freezes them.
+  - **Rules, all approved and all staff-tunable in Config's `items` and `combo` sections:**
+    - **Charges:** each scene starts with fixed charges, SHIELD 2, BOOST 2 and NUKE 1, refilled by `GameState.start_scene()` and never carried over.
+    - **SHIELD:** 6 s in which a leak costs nothing. `take_damage()` returns 0 and emits `leak_blocked`, and a faint dome (`shield_bubble.gdshader`) shows over the base.
+    - **BOOST:** 6 s at `boost_fire_rate` (2×) the turret's fire rate.
+    - **NUKE:** `Game.nuke()` explodes every live alien, scored as normal kills but kept out of the combo.
+    - **One at a time:** only one of each effect runs at once, and a tap while it runs costs nothing.
+    - **Timing:** effects count down in `GameState.tick()`, which is game time, so a pause freezes them.
+  - **Touch (`scripts/ItemButton.gd`):** an 88 px disc with a count badge and a ring that drains while active or fills while held. It is `mouse_filter` STOP, so it never aims or fires the turret. SHIELD and BOOST fire on the touch. NUKE needs `nuke_hold_seconds` (1 s) held: lifting or sliding off first cancels.
+  - **Combo:** `GameState.register_kill()` adds 1 for each kill within `window_seconds` (2) of game time. A gap or a leak resets it, and it caps at 99. Every `milestone_every` (5) it pays `bonus_per_step × combo` (50) once and emits `combo_milestone`. The HUD shows it from ×2.
+  - **Enemies left:** `Game.enemies_left()` is `_to_spawn + _alive`, reported to the HUD on wave load and on every resolve.
+  - **Exactly-once escapes:** an escaping ship sets `_destroyed` and `escaped` *before* `got_through`, so no laser can still shoot it down. `Game` binds each ship to its signals and `_claim()`s it once, so a ship resolves exactly once and `_alive` never goes negative. A leak is −20 energy (`LEAK_DAMAGE`). Strafers aim across the base (x ±5), so they escape where the player can see.
+  - **Feedback for a real loss:**
+    - a red edge pulse (`EdgePulse.pulse(colour)`, 0.9 s);
+    - the meter's red blink, where a new blink kills the last;
+    - a big red "−20 พลังงาน" kept on screen (`HUD.pop_loss`).
+    - A blocked leak gets a blue pulse and "บล็อก!" instead.
+  - **Feedback without sound:** score numbers at `feedback.popup_scale` (1.4×; a carrier kill bigger) for `popup_seconds`. The camera shake is scaled by `feedback.shake` (0 = none, for reduced motion).
+  - **Pause:** the HUD's `press_pause()` pauses the tree and `paused_changed` tells `Game` to settle the camera and forget a held finger, so firing never sticks on resume. Esc toggles it too.
+  - **Exit:** EXIT needs a second tap within 3 s; it arms orange with "the score won't be saved". `_exit_to_title()` resets the run and goes to the title, keeping the name. Nothing is posted to the board.
+  - **Explosions under a pause:** `HitEffect`'s free-timer is pause-aware.
+  - **Sounds:** `shield_up`, `boost_up`, `nuke` and `combo` are generated placeholders.
+  - **Tests:** `tests/battle_hud_test.gd`, `tests/pause_test.gd` and `tests/escape_test.gd`, plus the item and combo tests in `game_state_test`. Any test that resolves a wave's last ship must unpause in `after_test`, because the cleared card pauses the tree and a paused tree stalls the suites after it.
+  - **Screenshots:** `Shoot.gd`'s `hud` mode stages the reference's moment (combo ×12, 18/25, a shield up, NUKE half-held) and the pause menu, plain and with Exit armed.
 - **Battle visuals (tickets 21–24):**
   - **Size:** every alien flies `Config aliens.scale` times its model. The default is **1.0**, the models' own size, as before the ticket; 1.6 is what was judged right for a big screen, and staff can set it on the staff screen's alien tab. The scale goes on the ship's **root**, never on `Model`, so the hit box, the flight-floor clearance, the armour shell and the explosion all follow it. `AlienShip.size_factor(hull)` gives the factor.
   - **Keeping apart:** bigger ships would fly through each other, so there are three fixes.

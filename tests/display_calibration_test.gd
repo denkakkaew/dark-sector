@@ -185,3 +185,16 @@ func test_the_router_knows_the_screen() -> void:
 	assert_bool(ResourceLoader.exists(SceneRouter.DISPLAY_CALIBRATION)).is_true()
 	assert_str(FileAccess.get_file_as_string("res://scripts/Title.gd")) \
 		.contains("SceneRouter.show_display_calibration")
+
+
+func test_no_tab_runs_into_the_buttons() -> void:
+	var screen := _screen()
+	for section in screen.SECTIONS:
+		screen.show_section(section)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var panel: Rect2 = screen.get_node("Controls").get_global_rect()
+		var buttons: Rect2 = screen.get_node("Buttons").get_global_rect()
+		assert_bool(panel.intersects(buttons)) \
+			.override_failure_message("the %s tab runs into the buttons" % section).is_false()
+		assert_float(panel.end.y).is_less_equal(648.0)

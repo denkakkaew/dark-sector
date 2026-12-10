@@ -3,6 +3,7 @@ extends Node3D
 const ALIEN_SHIP_SCENE := preload("res://scenes/AlienShip.tscn")
 const ORE_CARRIER_SCENE := preload("res://scenes/OreCarrier.tscn")
 const AlienShip = preload("res://scripts/AlienShip.gd")
+const SHIELD_SHADER := preload("res://assets/shaders/shield_bubble.gdshader")
 const AIM_DISTANCE: float = 20.0
 
 # Screen shake. Small numbers on purpose: the camera is the frame the whole
@@ -19,6 +20,9 @@ const SHAKE_ROLL: float = 0.9
 const SHAKE_KILL: float = 0.16
 const SHAKE_CARRIER: float = 0.45
 const SHAKE_LEAK: float = 0.6
+## A NUKE is the biggest moment in a scene, and lands like it (still scaled by
+## Config's feedback.shake, so 0 means none).
+const SHAKE_NUKE: float = 1.0
 ## Ticket 21: room between ships. A new ship's entry point is re-drawn (up to
 ## SPAWN_TRIES times) while it is closer than this times the fleet's scale to a
 ## ship already flying: 3.2 m is the fleet's longest model side.
@@ -59,6 +63,13 @@ var _alive: int = 0
 ## One entry per spawn, true where an ore carrier flies instead of a scout.
 ## Read back-to-front, because `_to_spawn` counts down.
 var _spawn_plan: Array = []
+## This wave's size, for the HUD's "enemies left" (ticket 29).
+var _wave_total: int = 0
+## True while a NUKE is going off, so its kills don't count toward the combo.
+var _nuking: bool = false
+## The SHIELD's bubble over the base (ticket 25), shown while it is up.
+var _shield_bubble: MeshInstance3D
+var _base_fire_cooldown: float = 0.2
 
 func _ready() -> void:
 	_reticle_screen_pos = get_viewport().get_visible_rect().size / 2.0
@@ -66,6 +77,12 @@ func _ready() -> void:
 	# A leak is felt here as well as shown on the HUD's bar and edge pulse. The
 	# HUD owns the two on-screen tells; the camera is this node's to move.
 	GameState.damage_taken.connect(func(_amount: float) -> void: shake(SHAKE_LEAK))
+	GameState.item_effect_changed.connect(_on_item_effect_changed)
+	GameState.leak_blocked.connect(_on_leak_blocked)
+	_hud.item_requested.connect(use_item)
+	_hud.paused_changed.connect(_on_paused_changed)
+	_base_fire_cooldown = _turret.fire_cooldown
+	_build_shield_bubble()
 	# Both ways a scene ends pause the tree behind a card, which would strand the
 	# camera wherever the last shake left it.
 	GameState.game_over.connect(_settle_camera)
@@ -84,7 +101,9 @@ func _load_wave(scene_index: int) -> void:
 	_mode_weights = wave["mode_weights"]
 	_to_spawn = wave["count"]
 	_spawn_plan = CampaignData.spawn_plan(scene_index)
+	_wave_total = _to_spawn
 	_alive = 0
+	_report_wave()
 	# First alien flies in on the beat, not the instant the scene opens.
 	_spawn_timer = _spawn_interval
 
@@ -128,8 +147,9 @@ func _process(delta: float) -> void:
 
 ## Knock the camera, 0–1. Repeated knocks add rather than restart, so three
 ## kills in a second build instead of each one cutting the last one short.
+## Scaled by Config's feedback.shake (ticket 34): 0 is reduced motion, no shake.
 func shake(amount: float) -> void:
-	_shake = minf(1.0, _shake + amount)
+	_shake = minf(1.0, _shake + amount * Config.get_float("feedback", "shake"))
 
 
 func _apply_shake(delta: float) -> void:
@@ -221,8 +241,9 @@ func _spawn_alien(ore_carrier: bool = false) -> void:
 	add_child(alien)
 	alien.global_position = spawn
 	alien.velocity = (target - spawn).normalized() * speed
-	alien.destroyed.connect(_on_alien_destroyed)
-	alien.got_through.connect(_on_alien_got_through)
+	# Bound to the ship, so each one can be resolved exactly once (ticket 32).
+	alien.destroyed.connect(_on_alien_destroyed.bind(alien))
+	alien.got_through.connect(_on_alien_got_through.bind(alien))
 	_alive += 1
 
 
@@ -249,7 +270,9 @@ func _flight_path(mode: AlienShip.FlightMode, alien: Area3D) -> Array[Vector3]:
 				randf_range(1.5, 5.0),
 				randf_range(-28.0, -20.0)
 			)
-			target = Vector3(-side * 12.0, 1.5, 7.0)
+			# Across the view to the far side of the base, so a strafer that gets
+			# through does it where the player can still see it go.
+			target = Vector3(-side * 5.0, 1.5, 7.0)
 
 		AlienShip.FlightMode.WEAVE:
 			var angle_h := randf_range(-PI * 0.45, PI * 0.45)
@@ -293,22 +316,123 @@ func _clear_of_others(point: Vector3) -> bool:
 
 # The score itself is GameState's business; the popup needs the kill position,
 # which only this node ever sees — so the two are split here.
-func _on_alien_destroyed(world_position: Vector3, points: int) -> void:
+func _on_alien_destroyed(world_position: Vector3, points: int, alien: Node = null) -> void:
+	if not _claim(alien):
+		return
 	GameState.add_score(points)
 	_hud.pop_score(world_position, points)
-	# The carrier is the biggest thing on the field and the hardest kill in the
-	# campaign; it is worth more points and it should land heavier. Read off the
-	# payout so the two stay tied to the same table entry.
-	shake(SHAKE_CARRIER if points >= CampaignData.ORE_CARRIER["score"] else SHAKE_KILL)
+	if not _nuking:
+		GameState.register_kill()
+		# The carrier is the biggest thing on the field and the hardest kill in
+		# the campaign; it is worth more points and it should land heavier. Read
+		# off the payout so the two stay tied to the same table entry.
+		shake(SHAKE_CARRIER if points >= CampaignData.ORE_CARRIER["score"] else SHAKE_KILL)
 	_resolve_alien()
 
-func _on_alien_got_through() -> void:
+func _on_alien_got_through(alien: Node = null) -> void:
+	if not _claim(alien):
+		return
+	var at: Vector3 = (alien as Node3D).global_position if alien != null else _turret.global_position
 	# Damage first: a leak that empties the bar ends the run, and a run that has
 	# ended must not then be reported as a scene cleared.
-	GameState.take_damage()
+	var lost := GameState.take_damage()
+	if lost > 0.0:
+		_hud.pop_loss(at, lost)
 	_resolve_alien()
 
+
+## Mark a ship as dealt with, once: true the first time, false ever after, so a
+## ship can never be both shot down and through, or count twice (ticket 32).
+func _claim(alien: Node) -> bool:
+	if alien == null:
+		return true
+	if alien.has_meta("resolved"):
+		return false
+	alien.set_meta("resolved", true)
+	return true
+
+
 func _resolve_alien() -> void:
-	_alive -= 1
+	_alive = maxi(0, _alive - 1)
+	_report_wave()
 	if _to_spawn <= 0 and _alive <= 0:
 		GameState.complete_scene()
+
+
+## Aliens of this wave not yet shot down or through: still to come plus in the air.
+func enemies_left() -> int:
+	return _to_spawn + _alive
+
+
+func _report_wave() -> void:
+	_hud.show_enemies(enemies_left(), _wave_total)
+
+
+# ---- Items (tickets 25-27) ------------------------------------------------------
+
+## A tap on SHIELD or BOOST, or a completed hold on NUKE, from the HUD.
+func use_item(kind: String) -> bool:
+	if kind == "nuke":
+		return nuke()
+	if not GameState.use_item(kind):
+		return false
+	Audio.play("shield_up" if kind == "shield" else "boost_up")
+	return true
+
+
+## Every alien in the air goes up at once, scored as ordinary kills (but not
+## toward the combo: it was one button, not a streak).
+func nuke() -> bool:
+	if not GameState.use_item("nuke"):
+		return false
+	Audio.play("nuke")
+	_hud.flash_screen()
+	_nuking = true
+	for node in get_tree().get_nodes_in_group("aliens"):
+		var alien := node as AlienShip
+		if alien != null and not alien._destroyed:
+			alien._explode()
+	_nuking = false
+	shake(SHAKE_NUKE)
+	return true
+
+
+func _on_item_effect_changed(kind: String, active: bool) -> void:
+	if kind == "boost":
+		var rate := Config.get_float("items", "boost_fire_rate") if active else 1.0
+		_turret.fire_cooldown = _base_fire_cooldown / rate
+	elif kind == "shield":
+		_shield_bubble.visible = active
+
+
+func _on_leak_blocked() -> void:
+	_hud.pop_blocked()
+	var flare := create_tween()
+	_shield_bubble.scale = Vector3.ONE * 1.12
+	flare.tween_property(_shield_bubble, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A soft blue dome over the base, its edge brighter than its middle.
+func _build_shield_bubble() -> void:
+	var sphere := SphereMesh.new()
+	sphere.radius = 3.2
+	sphere.height = 3.6
+	sphere.is_hemisphere = true
+	var material := ShaderMaterial.new()
+	material.shader = SHIELD_SHADER
+	sphere.material = material
+	_shield_bubble = MeshInstance3D.new()
+	_shield_bubble.name = "ShieldBubble"
+	_shield_bubble.mesh = sphere
+	_shield_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shield_bubble.visible = false
+	add_child(_shield_bubble)
+	_shield_bubble.global_position = _turret.global_position + Vector3(0, 0.2, 0)
+
+
+## The HUD paused or resumed the battle (ticket 30). The camera goes back to rest
+## (a shake mid-pause would hang there), and any finger that was down is
+## forgotten: lifting it while paused was never seen, so firing would stick.
+func _on_paused_changed(_paused: bool) -> void:
+	_settle_camera()
+	_pointer_held = false

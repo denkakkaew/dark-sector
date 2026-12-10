@@ -180,36 +180,31 @@ offset_bottom = 560.0
 theme_override_styles/panel = SubResource("StyleBox_card")
 
 [node name="Box" type="VBoxContainer" parent="Controls"]
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 ; One tab per game.cfg section (display, alien size, timing), built by the script.
-[node name="Tabs" type="HBoxContainer" parent="Controls/Box"]
-theme_override_constants/separation = 8
+[node name="Tabs" type="HFlowContainer" parent="Controls/Box"]
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
 
 ; Filled by DisplayCalibration.gd, one row per setting on the tab showing: its
 ; name (Thai, with the game.cfg key under it), a slider and the value.
 [node name="Grid" type="GridContainer" parent="Controls/Box"]
 theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 2
+theme_override_constants/v_separation = 0
 columns = 3
 
 [node name="Readout" type="Label" parent="Controls/Box"]
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.8, 0.87, 1, 1)
 text = "[display]"
 autowrap_mode = 2
 
-[node name="Path" type="Label" parent="Controls/Box"]
-theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.7, 0.76, 0.88, 1)
-text = "user://game.cfg"
-autowrap_mode = 1
-
 [node name="Status" type="Label" parent="."]
 offset_left = 24.0
-offset_top = 576.0
+offset_top = 570.0
 offset_right = 600.0
-offset_bottom = 636.0
+offset_bottom = 606.0
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.8, 0.87, 1, 1)
 theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
@@ -217,6 +212,20 @@ theme_override_constants/outline_size = 3
 text = "ยังไม่ได้บันทึก"
 vertical_alignment = 1
 autowrap_mode = 3
+
+; Where SAVE writes, under the status: the staff member reads it off the screen
+; when they need the file itself.
+[node name="Path" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 606.0
+offset_right = 600.0
+offset_bottom = 636.0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.7, 0.76, 0.88, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "user://game.cfg"
+autowrap_mode = 1
 
 [node name="Buttons" type="HBoxContainer" parent="."]
 offset_left = 612.0

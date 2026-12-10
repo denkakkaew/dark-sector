@@ -368,7 +368,43 @@ def sfx_game_over():
 
 # --------------------------------------------------------------------------
 
+def sfx_shield_up():
+    """SHIELD going up (ticket 25): a bright sweep upward with a shimmer, the
+    sound of something closing over the base."""
+    sweep = envelope(osc(0.45, 380.0, 920.0, "sine"), attack=0.02, power=1.6)
+    shimmer = envelope(osc(0.45, 760.0, 1840.0, "sine"), attack=0.04, power=2.0)
+    return mix(gain(sweep, 0.7), gain(shimmer, 0.25))
+
+
+def sfx_boost_up():
+    """BOOST (ticket 26): two quick rising blips, a gear change."""
+    canvas = [0.0] * int(0.32 * SAMPLE_RATE)
+    place(canvas, envelope(osc(0.12, 520.0, 780.0, "triangle"), attack=0.003, power=2.2), 0.0, 0.6)
+    place(canvas, envelope(osc(0.16, 780.0, 1170.0, "triangle"), attack=0.003, power=2.2), 0.12, 0.6)
+    return canvas
+
+
+def sfx_nuke():
+    """NUKE (ticket 27): the biggest sound in the game, a deep boom that rolls
+    off — softened noise over a falling sine, nothing shrill."""
+    low = osc(1.3, 95.0, 28.0, "sine")
+    rumble = soften(sweep_lowpass(noise(1.3), 2600.0, 120.0), 3000.0)
+    return envelope(mix(gain(low, 0.9), gain(rumble, 1.0)), attack=0.004, power=1.6)
+
+
+def sfx_combo():
+    """A combo milestone (ticket 28): a quick bright three-note chime upward."""
+    canvas = [0.0] * int(0.5 * SAMPLE_RATE)
+    for index, name in enumerate(["E5", "G5", "C6"]):
+        place(canvas, tone(name, 0.3, "sine"), index * 0.06, 0.45)
+    return canvas
+
+
 SFX = {
+    "shield_up": sfx_shield_up,
+    "boost_up": sfx_boost_up,
+    "nuke": sfx_nuke,
+    "combo": sfx_combo,
     "laser": sfx_laser,
     "leak": sfx_leak,
     "quiz_correct": sfx_quiz_correct,

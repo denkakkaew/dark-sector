@@ -31,6 +31,10 @@ const SOUNDS_IN_USE: PackedStringArray = [
 	"launch",           # Quiz._launch, Briefing._reveal
 	"ui_click",         # Audio._on_any_button_pressed, every button in the game
 	"ui_key",           # SignIn._on_key_pressed
+	"shield_up",        # Game.use_item("shield")
+	"boost_up",         # Game.use_item("boost")
+	"nuke",             # Game.nuke
+	"combo",            # HUD._on_combo_milestone
 ]
 
 const BEDS_IN_USE: PackedStringArray = ["menu", "learn", "battle"]
