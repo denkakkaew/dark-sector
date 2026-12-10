@@ -9,12 +9,16 @@
 extends GdUnitTestSuite
 
 const FILE := "user://display_calibration_test.cfg"
+const TitleScript := preload("res://scripts/Title.gd")
+const DisplayCalibrationScript := preload("res://scripts/DisplayCalibration.gd")
 
 
 func after_test() -> void:
 	Config.reset_to_defaults()
-	if FileAccess.file_exists(FILE):
-		DirAccess.remove_absolute(FILE)
+	# The file and the previous copy SafeFile keeps beside it.
+	for one in [FILE, FILE + SafeFile.BACKUP_SUFFIX]:
+		if FileAccess.file_exists(one):
+			DirAccess.remove_absolute(one)
 
 
 func _screen() -> Control:
@@ -198,3 +202,122 @@ func test_no_tab_runs_into_the_buttons() -> void:
 		assert_bool(panel.intersects(buttons)) \
 			.override_failure_message("the %s tab runs into the buttons" % section).is_false()
 		assert_float(panel.end.y).is_less_equal(648.0)
+
+
+# ---- The data tab and the title's warning mark (tickets 47-49) ------------------
+
+const BOARD_DIR := "user://test_staff_board"
+var _board_state := {}
+var _now := ["2026-12-10T09:00:00"]
+
+
+## Point the real Leaderboard at a throwaway folder for one test.
+func _use_test_board() -> void:
+	_board_state = {
+		"file_path": Leaderboard.file_path, "backup_dir": Leaderboard.backup_dir,
+		"clock": Leaderboard.clock, "entries": Leaderboard.entries.duplicate(),
+		"last_saved_at": Leaderboard.last_saved_at,
+	}
+	_wipe_board_dir()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BOARD_DIR))
+	Leaderboard.file_path = BOARD_DIR + "/leaderboard.json"
+	Leaderboard.backup_dir = BOARD_DIR + "/backups"
+	Leaderboard.clock = func() -> String: return _now[0]
+	Leaderboard.entries = []
+	_now[0] = "2026-12-10T09:00:00"
+
+
+func _put_back_board() -> void:
+	for key in _board_state:
+		Leaderboard.set(key, _board_state[key])
+	Leaderboard.storage_problem = ""
+	Leaderboard.load_notice = ""
+	Leaderboard.forget_last_run()
+	_wipe_board_dir()
+
+
+func _wipe_board_dir() -> void:
+	var root := ProjectSettings.globalize_path(BOARD_DIR)
+	for folder in [root.path_join("backups"), root]:
+		if DirAccess.dir_exists_absolute(folder):
+			for name in DirAccess.get_files_at(folder):
+				DirAccess.remove_absolute(folder.path_join(name))
+			DirAccess.remove_absolute(folder)
+
+
+func _run(name: String, score: int) -> Dictionary:
+	return {"name": name, "score": score, "scene_reached": 4, "quiz_correct": 4, "quiz_total": 4, "time": 120.0, "won": true}
+
+
+func test_the_data_tab_shows_the_board_and_its_backups() -> void:
+	_use_test_board()
+	Leaderboard.record(_run("NOVA", 12300))
+	var screen := _screen()
+	assert_bool(screen.get_node("Controls/Box/Data").visible).is_false()
+	screen.show_section("leaderboard")
+	assert_bool(screen.get_node("Controls/Box/Data").visible).is_true()
+	assert_bool(screen.get_node("Controls/Box/Readout").visible).is_false()
+	var status: String = screen.data_status_text()
+	assert_str(status).contains("1 / 1000")
+	assert_str(status).contains("2026-12-10 09:00:00")
+	assert_str(status).contains("สำรองไว้ 1 ชุด")
+	assert_str(screen.data_problem_text()).is_empty()
+	_now[0] = "2026-12-10T09:30:00"
+	screen.backup_now()
+	assert_int(Leaderboard.backups().size()).is_equal(2)
+	_put_back_board()
+
+
+func test_restore_needs_two_taps() -> void:
+	_use_test_board()
+	Leaderboard.record(_run("NOVA", 12300))  # the day's backup: NOVA only
+	Leaderboard.record(_run("ARIA", 9850))
+	var screen := _screen()
+	screen.show_section("leaderboard")
+	_now[0] = "2026-12-10T10:00:00"
+	screen.press_restore()
+	assert_bool(screen.is_restore_armed()).is_true()
+	assert_int(Leaderboard.entries.size()).is_equal(2)
+	# Left alone, it disarms.
+	screen._process(screen.RESTORE_CONFIRM_SECONDS + 0.1)
+	assert_bool(screen.is_restore_armed()).is_false()
+	screen.press_restore()
+	screen.press_restore()
+	assert_int(Leaderboard.entries.size()).is_equal(1)
+	_put_back_board()
+
+
+func test_a_storage_problem_shows_on_the_tab_and_on_the_title() -> void:
+	_use_test_board()
+	var title := _title()
+	var mark: TextureRect = title.get_node("StorageWarning")
+	assert_bool(mark.visible).is_false()
+	assert_int(mark.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	SafeFile.space_left_override = func(_folder: String) -> int: return 0
+	Leaderboard.record(_run("NOVA", 12300))
+	SafeFile.space_left_override = Callable()
+	assert_bool(mark.visible).is_true()
+	assert_str(DisplayCalibrationScript.data_problem_text()).contains("ดิสก์เต็ม")
+	# The next good save clears it.
+	Leaderboard.record(_run("ARIA", 100))
+	assert_bool(mark.visible).is_false()
+	_put_back_board()
+
+
+func test_a_recovered_board_is_acknowledged_by_staff() -> void:
+	_use_test_board()
+	Leaderboard.load_notice = "กู้คะแนนคืนจาก leaderboard.json.bak"
+	var screen := _screen()
+	screen.show_section("leaderboard")
+	assert_bool(screen.get_node("Controls/Box/Data/Actions/AcknowledgeButton").visible).is_true()
+	assert_bool(TitleScript.storage_needs_attention()).is_true()
+	screen.acknowledge()
+	assert_bool(TitleScript.storage_needs_attention()).is_false()
+	assert_bool(screen.get_node("Controls/Box/Data/Actions/AcknowledgeButton").visible).is_false()
+	_put_back_board()
+
+
+func test_the_version_stamp_reads_the_project_version() -> void:
+	var title := _title()
+	assert_str(title.get_node("Version").text).is_equal("v" + str(ProjectSettings.get_setting("application/config/version")))
+	assert_str(str(ProjectSettings.get_setting("application/config/version"))).is_not_empty()

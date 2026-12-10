@@ -152,6 +152,15 @@ const DEFAULTS := {
 			"doc": "HARD: alien speed times this, and the time between aliens divided by it.",
 		},
 	},
+	# The ranking board's storage (ticket 48). Measured on the development PC:
+	# about 208 bytes a row; saving a run takes ~48 ms at 1,000 rows, ~77 ms at
+	# 2,000 and ~340 ms at 10,000, which is where the ceiling comes from.
+	"leaderboard": {
+		"max_entries": {
+			"default": 1000, "min": 20, "max": 2000,
+			"doc": "Most scores kept on the board, best first. A run below the lowest of a full board is not stored; lowering this drops the lowest at the next save (the copy before is kept as .bak).",
+		},
+	},
 	# Non-audio feedback (ticket 34): what a child sees when the hall is too loud
 	# to hear the game.
 	"feedback": {
@@ -268,13 +277,16 @@ func save_section(section: String, path: String = OVERRIDE_PATH) -> bool:
 	if FileAccess.file_exists(path):
 		var read_error := file.load(path)
 		if read_error != OK:
-			push_warning("Config: could not read %s (error %d); writing it fresh" % [path, read_error])
+			# Kept, not dropped: staff may have hand-written settings in it.
+			var kept := "%s.corrupt-%s" % [path, Time.get_datetime_string_from_system().replace(":", "")]
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(kept))
+			push_warning("Config: could not read %s (error %d); kept it as %s and writing it fresh" % [path, read_error, kept])
 			file = ConfigFile.new()
 	for key in _values[section]:
 		file.set_value(section, key, _values[section][key])
-	var error := file.save(path)
-	if error != OK:
-		push_warning("Config: could not write %s (error %d); settings not saved" % [path, error])
+	# Through SafeFile, so a failed save leaves the old file whole.
+	if SafeFile.write_text(path, file.encode_to_text()) != OK:
+		push_warning("Config: could not write %s (%s); settings not saved" % [path, SafeFile.last_error])
 		return false
 	return true
 

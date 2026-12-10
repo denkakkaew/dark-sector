@@ -15,6 +15,11 @@ extends Control
 ##
 ## Reached only by holding the title's version stamp (Title.gd). No PIN, by the
 ## client's choice. The first piece of the staff settings ticket 56 asks for.
+##
+## The last tab, data ("ข้อมูล", tickets 47-49), is the leaderboard's storage:
+## the cap on rows, what is stored and when it was last saved, free disk space,
+## the backups, any storage problem in red, and "back up now" and "restore the
+## latest backup" (two taps). A problem here is what the title's ⚠ points at.
 
 ## Every staff setting, by tab, in the order the sliders show them: all of
 ## game.cfg except `testing`, a developer's seed that only debug builds read.
@@ -35,12 +40,13 @@ const SECTIONS := {
 		"quiz_min_read_seconds", "quiz_countdown_seconds", "quiz_auto_advance_seconds",
 		"staff_hold_seconds",
 	],
+	"leaderboard": ["max_entries"],
 }
 ## The tabs' Thai names, in order.
 const TABS := {
 	"display": "การแสดงผล", "aliens": "ยานต่างดาว", "items": "ไอเทม",
 	"combo": "คอมโบ", "waves": "คลื่น", "difficulty": "ความยาก",
-	"feedback": "เอฟเฟกต์", "timing": "เวลา",
+	"feedback": "เอฟเฟกต์", "timing": "เวลา", "leaderboard": "ข้อมูล",
 }
 ## The display keys (the first tab), as the screen began with them.
 const KEYS: Array[String] = ["brightness", "contrast", "saturation", "shadow_lift", "alien_rim", "alien_glow", "hud_backing"]
@@ -83,6 +89,7 @@ const NAMES := {
 	"shake": "จอสั่น",
 	"popup_scale": "ขนาดตัวเลขคะแนน",
 	"popup_seconds": "ตัวเลขคะแนนอยู่นาน",
+	"max_entries": "เก็บคะแนนสูงสุด (แถว)",
 }
 ## A hint under a name, where the direction isn't obvious.
 const HINTS := {
@@ -97,6 +104,9 @@ const RAMP_STEPS := 11
 const SAVED_TEXT := "บันทึกแล้ว ✔ ค่านี้จะใช้ทุกครั้งที่เปิดเกม"
 const FAILED_TEXT := "บันทึกไม่สำเร็จ: เขียนไฟล์ไม่ได้ ค่าจะกลับเป็นเดิมเมื่อออกจากหน้านี้"
 const UNSAVED_TEXT := "ยังไม่ได้บันทึก"
+## Seconds an armed RESTORE waits for its second tap.
+const RESTORE_CONFIRM_SECONDS := 4.0
+const PROBLEM_COLOR := Color(1.0, 0.45, 0.4)
 
 ## Where SAVE writes; a test points it at a temporary file.
 var save_path: String = Config.OVERRIDE_PATH
@@ -111,6 +121,16 @@ var _leaving := false
 ## The tab showing.
 var section := "display"
 var _tab_buttons := {}
+## The data tab's status lines and buttons, built once, shown on that tab only.
+var _data_box: VBoxContainer
+var _data_lines: Label
+var _data_problem: Label
+var _data_result: Label
+var _backup_button: Button
+var _restore_button: Button
+var _acknowledge_button: Button
+## Seconds left for RESTORE's second tap, or 0 while it isn't armed.
+var _restore_armed: float = 0.0
 
 @onready var _ramp: HBoxContainer = $Pattern/Box/Ramp
 @onready var _tabs: HFlowContainer = $Controls/Box/Tabs
@@ -127,18 +147,27 @@ func _ready() -> void:
 	_snapshot = current_values()
 	_build_ramp()
 	_build_tabs()
+	_build_data_box()
 	_build_rows()
 	$Pattern/Box/Samples/Hud/EnergyMeter.show_energy(70, 100, false)
 	_save_button.pressed.connect(save)
 	_defaults_button.pressed.connect(use_defaults)
 	_back_button.pressed.connect(go_back)
 	Config.changed.connect(_on_config_changed)
+	Leaderboard.storage_changed.connect(_refresh_data)
 	_path.text = ProjectSettings.globalize_path(save_path)
 	_refresh()
 
 
 func _exit_tree() -> void:
 	restore()
+
+
+func _process(delta: float) -> void:
+	if _restore_armed > 0.0:
+		_restore_armed -= delta
+		if _restore_armed <= 0.0:
+			_disarm_restore()
 
 
 ## Every setting as it is now, "section/key" -> value.
@@ -232,13 +261,20 @@ func _build_tabs() -> void:
 		tab.button_group = group
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.theme_type_variation = &"ChoicePill"
-		tab.custom_minimum_size = Vector2(110, 34)
+		tab.custom_minimum_size = Vector2(88, 34)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.add_theme_font_size_override("font_size", 15)
+		tab.add_theme_font_size_override("font_size", 14)
 		tab.set_pressed_no_signal(name == section)
 		tab.pressed.connect(show_section.bind(name))
 		_tabs.add_child(tab)
 		_tab_buttons[name] = tab
+		# The pill's own side padding (18) is for big menu buttons; nine tabs fit
+		# two rows only with less.
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var style: StyleBox = tab.get_theme_stylebox(state).duplicate()
+			style.content_margin_left = 6.0
+			style.content_margin_right = 6.0
+			tab.add_theme_stylebox_override(state, style)
 
 
 ## The slider's notch for a setting: whole numbers step by one; a short range
@@ -316,6 +352,131 @@ func _build_rows() -> void:
 		_value_labels[key] = value_label
 
 
+func _build_data_box() -> void:
+	_data_box = VBoxContainer.new()
+	_data_box.name = "Data"
+	_data_box.add_theme_constant_override("separation", 6)
+	_data_lines = _data_label(15, Color(0.86, 0.91, 1.0))
+	_data_box.add_child(_data_lines)
+	_data_problem = _data_label(16, PROBLEM_COLOR)
+	_data_box.add_child(_data_problem)
+	var row := HBoxContainer.new()
+	row.name = "Actions"
+	row.add_theme_constant_override("separation", 10)
+	_backup_button = _data_button("BackupButton", "สำรองตอนนี้", backup_now)
+	row.add_child(_backup_button)
+	_restore_button = _data_button("RestoreButton", "กู้คืนสำรองล่าสุด", press_restore)
+	row.add_child(_restore_button)
+	_acknowledge_button = _data_button("AcknowledgeButton", "รับทราบ", acknowledge)
+	row.add_child(_acknowledge_button)
+	_data_box.add_child(row)
+	_data_result = _data_label(14, Color(0.8, 0.87, 1.0))
+	_data_box.add_child(_data_result)
+	$Controls/Box.add_child(_data_box)
+
+
+func _data_label(font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(480, 0)
+	return label
+
+
+func _data_button(node_name: String, text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.theme_type_variation = &"MenuPill"
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, 40)
+	button.add_theme_font_size_override("font_size", 15)
+	button.pressed.connect(action)
+	return button
+
+
+## The data tab's status, for the screen and for tests.
+static func data_status_text() -> String:
+	var lines: PackedStringArray = []
+	lines.append("คะแนนบนกระดาน %d / %d แถว · ไฟล์ %s" % [
+		Leaderboard.entries.size(), Leaderboard.max_entries(), _bytes_text(Leaderboard.file_bytes())])
+	var saved := Leaderboard.last_saved_at.replace("T", " ") if not Leaderboard.last_saved_at.is_empty() else "ยังไม่เคย"
+	var folder := ProjectSettings.globalize_path(Leaderboard.file_path).get_base_dir()
+	var free := SafeFile.space_left(folder)
+	lines.append("บันทึกล่าสุด %s · ที่ว่างในดิสก์ %s" % [saved, "ไม่ทราบ" if free < 0 else _bytes_text(free)])
+	var backups := Leaderboard.backups()
+	lines.append("สำรองไว้ %d ชุด%s" % [backups.size(), "" if backups.is_empty() else " · ล่าสุด " + backups[0].get_file()])
+	return "\n".join(lines)
+
+
+## Every storage problem staff should see, one per line; "" when all is well.
+static func data_problem_text() -> String:
+	var lines: PackedStringArray = []
+	if not Leaderboard.storage_problem.is_empty():
+		lines.append("⚠ " + Leaderboard.storage_problem + " · คะแนนยังอยู่ในเครื่อง จะลองบันทึกใหม่เมื่อมีคนเล่นจบ")
+	if not Leaderboard.load_notice.is_empty():
+		lines.append("⚠ " + Leaderboard.load_notice)
+	if not SessionLog.storage_problem.is_empty():
+		lines.append("⚠ " + SessionLog.storage_problem)
+	return "\n".join(lines)
+
+
+static func _bytes_text(bytes: int) -> String:
+	if bytes >= 1024 * 1024 * 1024:
+		return "%.1f GB" % (bytes / 1073741824.0)
+	if bytes >= 1024 * 1024:
+		return "%.1f MB" % (bytes / 1048576.0)
+	return "%.1f KB" % (bytes / 1024.0)
+
+
+func backup_now() -> void:
+	var path := Leaderboard.backup_now()
+	_data_result.text = ("สำรองแล้ว: " + path.get_file()) if not path.is_empty() else "สำรองไม่ได้ (ยังไม่มีไฟล์คะแนน หรือเขียนไม่ได้)"
+	_refresh_data()
+
+
+## RESTORE takes two taps: the first arms it, the second within
+## RESTORE_CONFIRM_SECONDS restores.
+func press_restore() -> void:
+	if _restore_armed <= 0.0:
+		_restore_armed = RESTORE_CONFIRM_SECONDS
+		_restore_button.text = "ยืนยันกู้คืน?"
+		_restore_button.theme_type_variation = &"KeyDanger"
+		_data_result.text = "กดอีกครั้งเพื่อแทนกระดานด้วยสำรองล่าสุด (กระดานตอนนี้จะถูกสำรองไว้ก่อน)"
+		return
+	_disarm_restore()
+	var from := Leaderboard.restore_latest_backup()
+	_data_result.text = ("กู้คืนจาก %s แล้ว · กดกู้คืนอีกครั้งเพื่อย้อนกลับ" % from.get_file()) if not from.is_empty() else "ไม่มีสำรองที่อ่านได้"
+	_refresh_data()
+
+
+func is_restore_armed() -> bool:
+	return _restore_armed > 0.0
+
+
+func acknowledge() -> void:
+	Leaderboard.acknowledge_notice()
+	_refresh_data()
+
+
+func _disarm_restore() -> void:
+	_restore_armed = 0.0
+	if _restore_button != null:
+		_restore_button.text = "กู้คืนสำรองล่าสุด"
+		_restore_button.theme_type_variation = &"MenuPill"
+
+
+func _refresh_data() -> void:
+	if _data_box == null:
+		return
+	_data_box.visible = section == "leaderboard"
+	_data_lines.text = data_status_text()
+	_data_problem.text = data_problem_text()
+	_data_problem.visible = not _data_problem.text.is_empty()
+	_acknowledge_button.visible = not Leaderboard.load_notice.is_empty()
+
+
 ## Real visits so far (SessionLog): how many, the last one, the median of ten.
 static func session_summary_text() -> String:
 	var summary: Dictionary = SessionLog.summary()
@@ -352,3 +513,6 @@ func _refresh() -> void:
 	_readout.visible = section == "display" or section == "timing"
 	if section == "timing":
 		_readout.text = session_summary_text()
+	_disarm_restore()
+	_data_result.text = ""
+	_refresh_data()

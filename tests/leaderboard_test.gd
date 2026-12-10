@@ -7,26 +7,53 @@
 extends GdUnitTestSuite
 
 const LeaderboardScript := preload("res://autoload/Leaderboard.gd")
-const TEST_PATH := "user://test_leaderboard.json"
+## Everything a test writes lives in this folder, emptied before and after.
+const TEST_DIR := "user://test_board"
+const TEST_PATH := TEST_DIR + "/leaderboard.json"
+const BACKUP_DIR := TEST_DIR + "/backups"
+
+## The board's clock, which tests move between days.
+var _now := ["2026-12-10T09:00:00"]
 
 
 func before_test() -> void:
-	_delete_test_file()
+	_wipe_test_dir()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEST_DIR))
+	_now[0] = "2026-12-10T09:00:00"
 
 
 func after_test() -> void:
-	_delete_test_file()
+	_wipe_test_dir()
+	Config.reset_to_defaults()
+	SafeFile.space_left_override = Callable()
 
 
-func _delete_test_file() -> void:
-	if FileAccess.file_exists(TEST_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+func _wipe_test_dir() -> void:
+	var root := ProjectSettings.globalize_path(TEST_DIR)
+	for folder in [root.path_join("backups"), root]:
+		if DirAccess.dir_exists_absolute(folder):
+			for name in DirAccess.get_files_at(folder):
+				DirAccess.remove_absolute(folder.path_join(name))
+			DirAccess.remove_absolute(folder)
 
 
 func _make_board() -> Node:
 	var board: Node = auto_free(LeaderboardScript.new())
 	board.file_path = TEST_PATH
+	board.backup_dir = BACKUP_DIR
+	board.clock = func() -> String: return _now[0]
 	return board
+
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _files(folder: String) -> PackedStringArray:
+	var absolute := ProjectSettings.globalize_path(folder)
+	return DirAccess.get_files_at(absolute) if DirAccess.dir_exists_absolute(absolute) else PackedStringArray()
 
 
 # One run, with everything but the interesting field defaulted — so each test
@@ -85,13 +112,14 @@ func test_equal_scores_break_on_scene_then_quiz_then_time() -> void:
 
 
 func test_board_is_trimmed_and_a_run_that_misses_it_reports_no_rank() -> void:
+	Config.set_value("leaderboard", "max_entries", 20)
 	var board := _make_board()
-	for i in board.MAX_ENTRIES:
+	for i in 20:
 		board.record(_run("P%d" % i, 1000 + i))
 
-	assert_int(board.entries.size()).is_equal(board.MAX_ENTRIES)
+	assert_int(board.entries.size()).is_equal(20)
 	assert_int(board.record(_run("LATE", 1))).is_equal(-1)
-	assert_int(board.entries.size()).is_equal(board.MAX_ENTRIES)
+	assert_int(board.entries.size()).is_equal(20)
 	assert_int(board.last_run_rank).is_equal(-1)
 	# The run is still remembered even though it isn't on the board — Results
 	# shows it as an extra row rather than dropping it silently.
@@ -148,16 +176,170 @@ func test_board_survives_a_reload_from_disk() -> void:
 	assert_bool(second["won"]).is_false()
 
 
-func test_an_unreadable_board_is_an_empty_board_not_a_crash() -> void:
-	var file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
-	file.store_string("{ this is not a leaderboard")
-	file.close()
+func test_an_unreadable_board_with_no_backup_starts_empty_and_is_kept() -> void:
+	_write(TEST_PATH, "{ this is not a leaderboard")
 
 	var board := _make_board()
 	board.load_board()
 	assert_int(board.entries.size()).is_equal(0)
-	# And it recovers: the next run starts a fresh board over the bad file.
+	assert_bool(board.needs_attention()).is_true()
+	# The bad file is kept beside it, never overwritten, for recovery by hand.
+	var kept := Array(_files(TEST_DIR)).filter(func(n: String) -> bool: return n.contains(".corrupt-"))
+	assert_int(kept.size()).is_equal(1)
+	assert_str(FileAccess.get_file_as_string(TEST_DIR.path_join(kept[0]))).is_equal("{ this is not a leaderboard")
+	# And it recovers: the next run starts a fresh board.
 	assert_int(board.record(_run("ARIA", 100))).is_equal(0)
+
+
+func test_the_file_is_format_2_with_a_count_a_checksum_and_dates() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
+	assert_int(int(data["format"])).is_equal(2)
+	assert_int(int(data["count"])).is_equal(1)
+	assert_str(data["checksum"]).has_length(64)
+	assert_str(data["saved_at"]).is_equal("2026-12-10T09:00:00")
+	assert_str(data["entries"][0]["date"]).is_equal("")
+	# record_run() stamps the date; a row from an older file has none.
+	GameState.player_name = "ARIA"
+	board.record_run(true)
+	GameState.player_name = ""
+	assert_str(board.last_run["date"]).is_equal("2026-12-10T09:00:00")
+
+
+func test_a_format_1_board_still_loads() -> void:
+	_write(TEST_PATH, JSON.stringify([_run("OLD", 500), _run("OLDER", 700)]))
+	var board := _make_board()
+	board.load_board()
+	assert_array(_names(board)).is_equal(["OLDER", "OLD"])
+	assert_bool(board.needs_attention()).is_false()
+
+
+func test_a_board_that_fails_its_checksum_comes_back_from_the_previous_copy() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))
+	board.record(_run("ARIA", 9850))
+	# Someone edits a score by hand: the checksum no longer matches.
+	var text := FileAccess.get_file_as_string(TEST_PATH).replace("9850", "99999")
+	_write(TEST_PATH, text)
+
+	var reloaded := _make_board()
+	reloaded.load_board()
+	# The previous copy (.bak) is the board before ARIA's save.
+	assert_array(_names(reloaded)).is_equal(["NOVA"])
+	assert_str(reloaded.load_notice).contains("leaderboard.json.bak")
+	assert_bool(reloaded.needs_attention()).is_true()
+	# The restored board was written back, so the next start is clean.
+	var again := _make_board()
+	again.load_board()
+	assert_array(_names(again)).is_equal(["NOVA"])
+	assert_bool(again.needs_attention()).is_false()
+	reloaded.acknowledge_notice()
+	assert_bool(reloaded.needs_attention()).is_false()
+
+
+func test_with_no_good_previous_copy_the_newest_dated_backup_is_used() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))  # first save of the day: a dated backup
+	board.record(_run("ARIA", 9850))
+	_write(TEST_PATH, "[broken")
+	_write(TEST_PATH + ".bak", "[broken too")
+
+	var reloaded := _make_board()
+	reloaded.load_board()
+	assert_array(_names(reloaded)).is_equal(["NOVA"])
+	assert_str(reloaded.load_notice).contains("leaderboard-2026-12-10")
+
+
+func test_a_save_cut_off_between_its_renames_loads_from_the_previous_copy() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))
+	board.record(_run("ARIA", 9850))
+	# The main file was moved aside and the new one never arrived.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+	_write(TEST_PATH + ".tmp", "half a fi")
+	var reloaded := _make_board()
+	reloaded.load_board()
+	assert_array(_names(reloaded)).is_equal(["NOVA"])
+
+
+func test_a_failed_save_keeps_every_score_and_tells_staff() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))
+	var before := FileAccess.get_file_as_string(TEST_PATH)
+
+	SafeFile.space_left_override = func(_folder: String) -> int: return 10
+	assert_int(board.record(_run("ARIA", 9850))).is_equal(1)
+	# In memory the run is there and ranked; on disk nothing was touched.
+	assert_array(_names(board)).is_equal(["NOVA", "ARIA"])
+	assert_str(FileAccess.get_file_as_string(TEST_PATH)).is_equal(before)
+	assert_str(SafeFile.last_reason).is_equal("disk_full")
+	assert_str(board.storage_problem).contains("ดิสก์เต็ม")
+	assert_bool(board.needs_attention()).is_true()
+
+	# The disk has room again: the next save writes both and clears the warning.
+	SafeFile.space_left_override = Callable()
+	board.record(_run("LUNA", 100))
+	assert_str(board.storage_problem).is_empty()
+	var reloaded := _make_board()
+	reloaded.load_board()
+	assert_array(_names(reloaded)).is_equal(["NOVA", "ARIA", "LUNA"])
+
+
+func test_a_save_into_a_missing_folder_fails_without_a_crash() -> void:
+	var board := _make_board()
+	board.file_path = TEST_DIR + "/no/such/folder/leaderboard.json"
+	assert_int(board.record(_run("ARIA", 100))).is_equal(0)
+	assert_bool(board.needs_attention()).is_true()
+	assert_int(board.entries.size()).is_equal(1)
+
+
+func test_the_cap_follows_staff_and_lowering_it_keeps_the_best() -> void:
+	var board := _make_board()
+	for i in 30:
+		board.record(_run("P%d" % i, i))
+	assert_int(board.entries.size()).is_equal(30)
+	Config.set_value("leaderboard", "max_entries", 20)
+	board.record(_run("NEW", 1000))
+	assert_int(board.entries.size()).is_equal(20)
+	assert_str(board.entries[0]["name"]).is_equal("NEW")
+	assert_str(board.entries[19]["name"]).is_equal("P11")
+
+
+func test_the_first_save_of_each_day_keeps_a_dated_backup_and_30_are_kept() -> void:
+	var board := _make_board()
+	board.record(_run("A", 1))
+	board.record(_run("B", 2))
+	assert_int(board.backups().size()).is_equal(1)
+	for day in range(1, 40):
+		_now[0] = "2027-01-%02dT10:00:00" % mini(day, 31) if day <= 31 else "2027-02-%02dT10:00:00" % (day - 31)
+		board.record(_run("D%d" % day, day))
+	assert_int(board.backups().size()).is_equal(board.MAX_BACKUPS)
+	# Newest first, and the oldest days were the ones dropped.
+	assert_str(board.backups()[0].get_file()).starts_with("leaderboard-2027-02-08")
+
+
+func test_restore_latest_backup_can_itself_be_undone() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))  # dated backup holds just NOVA
+	board.record(_run("ARIA", 9850))
+	_now[0] = "2026-12-10T10:00:00"
+	assert_str(board.restore_latest_backup()).contains("leaderboard-2026-12-10-090000")
+	assert_array(_names(board)).is_equal(["NOVA"])
+	# The board before the restore was backed up first: restoring again brings it back.
+	_now[0] = "2026-12-10T10:05:00"
+	board.restore_latest_backup()
+	assert_array(_names(board)).is_equal(["NOVA", "ARIA"])
+
+
+func test_backup_now_writes_a_new_dated_copy() -> void:
+	var board := _make_board()
+	assert_str(board.backup_now()).is_empty()  # nothing on disk yet
+	board.record(_run("NOVA", 12300))
+	_now[0] = "2026-12-10T11:30:00"
+	var path: String = board.backup_now()
+	assert_str(path.get_file()).is_equal("leaderboard-2026-12-10-113000.json")
+	assert_str(FileAccess.get_file_as_string(path)).is_equal(FileAccess.get_file_as_string(TEST_PATH))
 
 
 func test_rows_are_coerced_into_shape_on_the_way_in() -> void:

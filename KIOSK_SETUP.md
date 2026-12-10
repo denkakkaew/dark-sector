@@ -1,6 +1,6 @@
 # Kiosk setup checklist: touch and gestures
 
-For whoever installs Dark Sector on the exhibition kiosk: a Windows PC with one 16:9 multi-touch (capacitive) screen. It covers the Windows settings that stop the operating system answering a child's fingers instead of the game (tracker ticket 38). Locking the kiosk down and starting the game on boot are tickets 55 and 58.
+For whoever installs Dark Sector on the exhibition kiosk: a Windows PC with one 16:9 multi-touch (capacitive) screen. It covers the Windows settings that stop the operating system answering a child's fingers instead of the game (tracker ticket 38). Installing, updating, rolling back, where the scores live and the offline check are in `deploy/INSTALL.md` (in the release zip as `INSTALL.md`). Locking the kiosk down and starting the game on boot are tickets 55 and 58.
 
 **Status: to confirm on the actual kiosk.** Menu names differ between Windows 10 and 11, and between editions (Home/Pro/Enterprise), so check each item on the real machine. Then fill in a test row (see the end).
 

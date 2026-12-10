@@ -27,6 +27,8 @@ const DIFFICULTY_NAMES := ["easy", "medium", "hard"]
 
 ## Where the log is written; a test points it at a temporary file.
 var path: String = PATH
+## Why the last write failed, in Thai for the staff screen; "" while it works.
+var storage_problem: String = ""
 
 var _active: bool = false
 var _started_ms: int = 0
@@ -136,14 +138,13 @@ func _append(line: String) -> void:
 	lines.append(line)
 	if lines.size() > MAX_RUNS:
 		lines = lines.slice(lines.size() - MAX_RUNS)
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("SessionLog: could not write %s (error %d)" % [path, FileAccess.get_open_error()])
+	# Through SafeFile: a crash mid-rewrite must not lose the 499 runs before it.
+	var text := HEADER + "\n" + "\n".join(lines) + "\n"
+	if SafeFile.write_text(path, text) != OK:
+		storage_problem = "บันทึกเวลารอบเล่นไม่ได้: %s" % SafeFile.reason_text()
+		push_warning("SessionLog: could not write %s: %s" % [path, SafeFile.last_error])
 		return
-	file.store_line(HEADER)
-	for one in lines:
-		file.store_line(one)
-	file.close()
+	storage_problem = ""
 
 
 ## Every logged run's line, oldest first (without the header).

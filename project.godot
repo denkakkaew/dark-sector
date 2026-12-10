@@ -11,6 +11,9 @@ config_version=5
 [application]
 
 config/name="Dark Sector"
+; The release's version: the title's stamp shows it, and tools/make_release.ps1
+; names the package after it. Bump it for every build handed to the client.
+config/version="1.0.0"
 ; The kiosk's attract screen — the game boots here and idles here between players.
 run/main_scene="res://scenes/Title.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")

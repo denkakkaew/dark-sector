@@ -11,8 +11,10 @@ const FILE := "user://config_test.cfg"
 
 
 func after_test() -> void:
-	if FileAccess.file_exists(FILE):
-		DirAccess.remove_absolute(FILE)
+	# The file and the previous copy SafeFile keeps beside it.
+	for one in [FILE, FILE + SafeFile.BACKUP_SUFFIX]:
+		if FileAccess.file_exists(one):
+			DirAccess.remove_absolute(one)
 
 
 ## A fresh Config, so these tests never touch the live autoload.
@@ -185,3 +187,16 @@ func test_a_save_that_cannot_be_written_says_so_and_never_stops() -> void:
 	assert_bool(config.save_section("display", "user://no_such_folder/deeper/game.cfg")).is_false()
 	# The value stays live for the rest of the session.
 	assert_float(config.get_float("display", "brightness")).is_equal(1.3)
+
+
+func test_an_unreadable_file_is_kept_aside_not_dropped_when_saving() -> void:
+	_write("[display\nthis is not a config file")
+	var config := _config()
+	assert_bool(config.save_section("display", FILE)).is_true()
+	var root := ProjectSettings.globalize_path(FILE).get_base_dir()
+	var kept := Array(DirAccess.get_files_at(root)).filter(
+			func(n: String) -> bool: return n.begins_with("config_test.cfg.corrupt-"))
+	assert_int(kept.size()).is_equal(1)
+	assert_str(FileAccess.get_file_as_string(root.path_join(kept[0]))).contains("this is not a config file")
+	for name in kept:
+		DirAccess.remove_absolute(root.path_join(name))

@@ -18,8 +18,10 @@ func before_test() -> void:
 
 func after_test() -> void:
 	SessionLog.end_run("exited")
-	if FileAccess.file_exists(FILE):
-		DirAccess.remove_absolute(FILE)
+	# The file and the previous copy SafeFile keeps beside it.
+	for one in [FILE, FILE + SafeFile.BACKUP_SUFFIX]:
+		if FileAccess.file_exists(one):
+			DirAccess.remove_absolute(one)
 	SessionLog.path = SessionLog.PATH
 	SessionLog.now_ms = Time.get_ticks_msec
 	GameState.reset_campaign()

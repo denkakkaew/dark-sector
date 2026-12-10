@@ -31,6 +31,7 @@ const SIGNED_IN_TEXT := "🧑‍🚀 %s · เปลี่ยนชื่อ"
 @onready var _attract: Control = $Attract
 @onready var _settings: Control = $SettingsPanel
 @onready var _version: Label = $Version
+@onready var _storage_warning: TextureRect = $StorageWarning
 
 ## Where a completed hold on the version stamp goes. A Callable so a test can
 ## see it fire without leaving the title.
@@ -54,6 +55,9 @@ func _ready() -> void:
 	_settings.closed.connect(_on_settings_closed)
 	_version.gui_input.connect(_on_version_input)
 	_version.mouse_exited.connect(release_version)
+	_version.text = version_text()
+	Leaderboard.storage_changed.connect(_refresh_storage_warning)
+	_refresh_storage_warning()
 	_refresh_sign_in()
 	# Focused so Enter and Space work in development. Not in a release build: on
 	# a touch kiosk the focus ring would sit on START forever as a second,
@@ -71,6 +75,21 @@ func _process(delta: float) -> void:
 		_hold_time = -1.0
 		_leaving = true
 		calibration_target.call()
+
+
+## "v" and the project's `application/config/version`.
+static func version_text() -> String:
+	return "v" + str(ProjectSettings.get_setting("application/config/version", "1.0.0"))
+
+
+## True while staff should open the data tab: a save failing or a board that
+## loading had to recover. The ⚠ beside the version stamp shows it.
+static func storage_needs_attention() -> bool:
+	return Leaderboard.needs_attention() or not SessionLog.storage_problem.is_empty()
+
+
+func _refresh_storage_warning() -> void:
+	_storage_warning.visible = storage_needs_attention()
 
 
 ## A finger (or the mouse) goes down on the version stamp.
