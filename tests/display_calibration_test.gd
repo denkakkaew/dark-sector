@@ -338,3 +338,50 @@ func test_the_data_tab_opens_board_management_and_comes_back_to_it() -> void:
 	var again := _screen()
 	assert_str(again.section).is_equal("leaderboard")
 	assert_str(SceneRouter.calibration_tab).is_empty()
+
+
+func test_the_system_tab_closes_the_game_only_on_a_second_tap() -> void:
+	var screen := _screen()
+	var closes := []
+	screen.close_target = func() -> bool:
+		closes.append(true)
+		return true
+	screen.show_section("kiosk")
+	assert_bool(screen.get_node("Controls/Box/System").visible).is_true()
+	assert_bool(screen.get_node("Controls/Box/Data").visible).is_false()
+	assert_str(screen.get_node("Controls/Box/System/Lines").text).contains(load("res://scripts/Title.gd").version_text())
+	screen.press_close()
+	assert_bool(screen.is_close_armed()).is_true()
+	assert_array(closes).is_empty()
+	# Left alone, it disarms.
+	screen._process(screen.CLOSE_CONFIRM_SECONDS + 0.1)
+	assert_bool(screen.is_close_armed()).is_false()
+	# Armed with unsaved changes, it says they will be lost.
+	screen.set_setting("music_level", 0.6)
+	screen.press_close()
+	assert_str(screen.get_node("Controls/Box/System/Result").text).contains("ค่าที่ยังไม่ได้บันทึกจะหายไป")
+	screen.press_close()
+	assert_array(closes).has_size(1)
+	assert_bool(screen.is_close_armed()).is_false()
+
+
+func test_a_close_that_fails_says_why() -> void:
+	var screen := _screen()
+	screen.close_target = func() -> bool:
+		Kiosk.last_problem = "ปิดเกมไม่ได้: ทดสอบ"
+		return false
+	screen.show_section("kiosk")
+	screen.press_close()
+	screen.press_close()
+	assert_str(screen.get_node("Controls/Box/System/Result").text).is_equal("ปิดเกมไม่ได้: ทดสอบ")
+	Kiosk.last_problem = ""
+
+
+func test_the_system_tab_shows_levels_and_switches_in_words() -> void:
+	var screen := _screen()
+	screen.show_section("kiosk")
+	assert_str(screen._value_labels["music_level"].text).is_equal("100%")
+	assert_str(screen._value_labels["hide_cursor"].text).is_equal("เปิด")
+	screen.set_setting("hide_cursor", 0.0)
+	assert_str(screen._value_labels["hide_cursor"].text).is_equal("ปิด")
+	assert_bool(screen.get_node("Controls/Box/Tabs").get_child_count() == 10).is_true()

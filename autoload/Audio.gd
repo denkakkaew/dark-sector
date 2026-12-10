@@ -77,8 +77,11 @@ var _cache: Dictionary = {}
 ## startup. The settings panel's sliders are fractions *of this*, so the tuned
 ## balance between music and effects survives anyone dragging them.
 var _default_db: Dictionary = {}
-## Where each settings slider sits, 0–1. 1.0 is the tuned mix.
+## Where each settings slider sits, 0–1. 1.0 is the venue level.
 var _fractions: Dictionary = {}
+## The staff's venue level for each bus (Config `kiosk`, ticket 56): the ceiling
+## the visitors' sliders turn down from.
+const VENUE_KEYS := {"Music": "music_level", "SFX": "effects_level"}
 
 
 func _init() -> void:
@@ -95,6 +98,8 @@ func _ready() -> void:
 		if index >= 0:
 			_default_db[bus] = AudioServer.get_bus_volume_db(index)
 			_fractions[bus] = 1.0
+			_apply_bus(bus)
+	Config.changed.connect(_on_config_changed)
 
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
@@ -303,20 +308,48 @@ func set_bus_volume(bus_name: String, volume_db: float) -> void:
 		AudioServer.set_bus_volume_db(index, volume_db)
 
 
-## Set a bus from the visitor's settings slider. `fraction` is of the tuned mix:
-## 1.0 puts the bus back exactly where `default_bus_layout.tres` has it, lower
-## turns it down, 0 silences it. There is deliberately no way *above* the mix —
-## a child at a kiosk in a shared hall does not get to make it louder.
+## Set a bus from the visitor's settings slider. `fraction` is of the venue
+## level staff set (`venue_level()`), which is itself a fraction of the tuned
+## mix in `default_bus_layout.tres`: 1.0 is the venue level, lower turns it
+## down, 0 silences it. There is deliberately no way *above* it — a child at a
+## kiosk in a shared hall does not get to make it louder.
 func set_volume_fraction(bus_name: String, fraction: float) -> void:
+	if AudioServer.get_bus_index(bus_name) < 0 or not _default_db.has(bus_name):
+		return
+	_fractions[bus_name] = clampf(fraction, 0.0, 1.0)
+	_apply_bus(bus_name)
+
+
+## The staff's level for a bus, 0–1 of the tuned mix; 1.0 for a bus staff
+## don't set.
+func venue_level(bus_name: String) -> float:
+	if not VENUE_KEYS.has(bus_name):
+		return 1.0
+	return clampf(Config.get_float("kiosk", VENUE_KEYS[bus_name]), 0.0, 1.0)
+
+
+## The bus's level as a fraction of the tuned mix: venue × visitor.
+func effective_fraction(bus_name: String) -> float:
+	return venue_level(bus_name) * volume_fraction(bus_name)
+
+
+func _apply_bus(bus_name: String) -> void:
 	var index := AudioServer.get_bus_index(bus_name)
 	if index < 0 or not _default_db.has(bus_name):
 		return
-	fraction = clampf(fraction, 0.0, 1.0)
-	_fractions[bus_name] = fraction
+	var level := effective_fraction(bus_name)
 	# linear_to_db(0) is -inf; muting the bus says the same thing without it.
-	AudioServer.set_bus_mute(index, fraction <= 0.0)
-	if fraction > 0.0:
-		AudioServer.set_bus_volume_db(index, _default_db[bus_name] + linear_to_db(fraction))
+	AudioServer.set_bus_mute(index, level <= 0.0)
+	if level > 0.0:
+		AudioServer.set_bus_volume_db(index, _default_db[bus_name] + linear_to_db(level))
+
+
+func _on_config_changed(section: String, key: String) -> void:
+	if section != "kiosk":
+		return
+	for bus in VENUE_KEYS:
+		if VENUE_KEYS[bus] == key:
+			_apply_bus(bus)
 
 
 func volume_fraction(bus_name: String) -> float:
@@ -333,8 +366,8 @@ func is_muted() -> bool:
 	return AudioServer.is_bus_mute(AudioServer.get_bus_index("Master"))
 
 
-## Back to the tuned mix, sound on. `IdleWatch` calls this on its reset, so the
-## next child does not walk up to a kiosk the last one left silent.
+## Back to the venue level, sound on. `IdleWatch` calls this on its reset, so
+## the next child does not walk up to a kiosk the last one left silent.
 func reset_to_defaults() -> void:
 	for bus in _default_db:
 		set_volume_fraction(bus, 1.0)

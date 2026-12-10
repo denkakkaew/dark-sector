@@ -1,6 +1,6 @@
 # Dark Sector: installing and running the kiosk
 
-For whoever installs and looks after Dark Sector on the exhibition kiosk. Tracker tickets 45–49.
+For whoever installs and looks after Dark Sector on the exhibition kiosk (tracker tickets 45–58). Exhibition staff need only `OPERATOR_MANUAL.pdf`, the operator manual in Thai.
 
 The game is a single Windows program, `DarkSector.exe`. All its pictures, sounds, fonts and 3D models are inside it. It never uses the internet: once copied onto the kiosk it runs with the network unplugged.
 
@@ -21,7 +21,10 @@ The GitHub Pages web version is a demo only. Do not use it at the exhibition: it
 | `DarkSector.exe` | The game |
 | `install.ps1` | Installs, updates and rolls back |
 | `INSTALL.md` | This guide |
-| `KIOSK_SETUP.md` | Windows touch settings for the kiosk |
+| `KIOSK_SETUP.md` | Windows touch settings, locking the kiosk down and starting on boot |
+| `OPERATOR_MANUAL.pdf` | The operator manual for exhibition staff, in Thai |
+| `DarkSectorKiosk.ps1` | The launcher: starts the game and starts it again if it closes |
+| `setup-kiosk.ps1` | Makes the launcher run at sign-in of the kiosk account (see `KIOSK_SETUP.md`) |
 | `VERSION.txt` | The version number |
 | `SHA256SUMS.txt` | Checksums; `install.ps1` uses them to check the copy isn't damaged |
 
@@ -32,13 +35,13 @@ The GitHub Pages web version is a demo only. Do not use it at the exhibition: it
    ```
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
-4. It checks the files, copies the game to `C:\DarkSector` and puts a **Dark Sector** shortcut on the desktop. To install somewhere else, add `-InstallDir D:\Games\DarkSector`.
+4. It checks the files, copies the game, the launcher and the manual to `C:\DarkSector` and puts a **Dark Sector** shortcut on the desktop. To install somewhere else, add `-InstallDir D:\Games\DarkSector`.
 5. Double-click the shortcut. The game opens fullscreen on the title screen.
 
-Starting the game when Windows starts, and locking the kiosk down, are separate steps (tickets 58 and 55).
+Starting the game when Windows starts, and locking the kiosk down, are in `KIOSK_SETUP.md` ("Locking the kiosk to the game and starting it on boot").
 
 ## Update to a new version
-1. Close the game (Alt+F4 on a keyboard).
+1. Close the game with "ปิดเกม" on the staff screen's system tab ("ระบบ"). With the launcher running, Alt+F4 only restarts the game.
 2. Unzip the new release and run `install.ps1` from it, exactly as for a first install.
 3. Before replacing anything, it does two things:
    - **Copies the saved data** (scores, backups, settings, session log) into `C:\DarkSector\data-backups\<date-time>\`.
@@ -65,6 +68,8 @@ This swaps the previous version back in. Running it again returns to the newer o
 | `sessions.csv` (and `.bak`) | One line per visitor run: time per screen, outcome, quiz score, difficulty. No names. The last 500 runs are kept. Opens in Excel. |
 | `leaderboard_audit.csv` (and `.bak`) | One line for every score deleted on the staff screen, every restore and every clear: time, action, name, score, scene reached, the row's date, rows left. It holds player names, because that is what a delete acts on. The last 2,000 lines are kept. Opens in Excel. |
 | `blocked_names.txt` | Only if staff made it: extra words the name filter refuses, on top of the list built into the game. See below. |
+| `launcher.log` | Written by the launcher: every start of the game, every exit with its code, and whether staff closed it. The last 1,000 lines are kept. |
+| `staff_exit.flag` | Only for a moment: left by "ปิดเกม" so the launcher knows staff closed the game. The launcher deletes it. |
 | `logs\` | The engine's log files, for troubleshooting. |
 
 Every file is written safely: the new version goes to a temporary file, is read back and checked, and only then replaces the old one. A power cut or a full disk leaves the previous file whole.

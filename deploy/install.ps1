@@ -8,8 +8,9 @@
         powershell -ExecutionPolicy Bypass -File .\install.ps1              # install or update
         powershell -ExecutionPolicy Bypass -File .\install.ps1 -Rollback    # back to the version before
 
-    Install: copies the game to C:\DarkSector (or -InstallDir) and puts a
-    "Dark Sector" shortcut on the desktop.
+    Install: copies the game, the kiosk launcher and the operator manual to
+    C:\DarkSector (or -InstallDir) and puts a "Dark Sector" shortcut on the
+    desktop. Starting on boot is setup-kiosk.ps1's job (KIOSK_SETUP.md).
 
     Update: the same command with a newer release. Before anything is replaced,
     the game's saved data (scores, settings, session log) is copied into
@@ -32,7 +33,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Exe = "DarkSector.exe"
-$Carried = @($Exe, "VERSION.txt", "INSTALL.md", "KIOSK_SETUP.md", "install.ps1", "SHA256SUMS.txt")
+$Carried = @($Exe, "VERSION.txt", "INSTALL.md", "KIOSK_SETUP.md", "OPERATOR_MANUAL.pdf", "install.ps1",
+    "DarkSectorKiosk.ps1", "setup-kiosk.ps1", "SHA256SUMS.txt")
 $DataDir = Join-Path $env:APPDATA "Godot\app_userdata\Dark Sector"
 
 function Get-Version([string]$Folder) {
@@ -43,7 +45,7 @@ function Get-Version([string]$Folder) {
 
 function Stop-IfRunning {
     if (Get-Process -Name "DarkSector" -ErrorAction SilentlyContinue) {
-        throw "Dark Sector is running. Close it (Alt+F4) and run this again."
+        throw "Dark Sector is running. Close it from the staff screen (system tab, the close-game button), so the kiosk launcher doesn't start it again, then run this again."
     }
 }
 

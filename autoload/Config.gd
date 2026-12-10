@@ -29,7 +29,11 @@ signal changed(section: String, key: String)
 const OVERRIDE_PATH := "user://game.cfg"
 
 ## section -> key -> {default, min, max, doc}. A key whose `off` is true also
-## accepts 0, meaning "never", below its `min`.
+## accepts 0, meaning "never", below its `min`. `applies` says when a change
+## takes effect, for the staff screen (ticket 56): missing means at once (the
+## next time the game reads it), "next_game" from the next battle (it is read
+## as a scene starts), "next_save" at the board's next save. None needs a
+## restart. A key whose `toggle` is true is 0 = off, 1 = on.
 const DEFAULTS := {
 	"timing": {
 		"briefing_min_read_seconds": {
@@ -125,27 +129,27 @@ const DEFAULTS := {
 	# takes effect from the next one.
 	"waves": {
 		"waves_per_scene": {
-			"default": 1, "min": 1, "max": 5,
+			"applies": "next_game", "default": 1, "min": 1, "max": 5,
 			"doc": "How many waves each scene's aliens come in, with a short break and a banner between them. 1 = one continuous stream.",
 		},
 		"wave_break_seconds": {
-			"default": 2.0, "min": 1.0, "max": 5.0,
+			"applies": "next_game", "default": 2.0, "min": 1.0, "max": 5.0,
 			"doc": "The breather between waves.",
 		},
 		"alien_count": {
-			"default": 1.0, "min": 0.5, "max": 1.5,
+			"applies": "next_game", "default": 1.0, "min": 0.5, "max": 1.5,
 			"doc": "Multiplies how many aliens each scene sends (ISS 12, Moon 16, Mars 20, Earth 26 at 1).",
 		},
 		"spawn_interval": {
-			"default": 1.0, "min": 0.5, "max": 1.5,
+			"applies": "next_game", "default": 1.0, "min": 0.5, "max": 1.5,
 			"doc": "Multiplies the time between one alien and the next. Below 1 = they come faster.",
 		},
 		"alien_speed": {
-			"default": 1.0, "min": 0.5, "max": 1.5,
+			"applies": "next_game", "default": 1.0, "min": 0.5, "max": 1.5,
 			"doc": "Multiplies how fast the aliens fly.",
 		},
 		"time_limit_seconds": {
-			"default": 60.0, "min": 20.0, "max": 120.0,
+			"applies": "next_game", "default": 60.0, "min": 20.0, "max": 120.0,
 			"doc": "The longest a scene's battle can last; it ends (as held) when the time is up.",
 		},
 	},
@@ -153,11 +157,11 @@ const DEFAULTS := {
 	# spaces them out, HARD speeds both up; MEDIUM is the tuned game.
 	"difficulty": {
 		"easy_scale": {
-			"default": 0.8, "min": 0.5, "max": 1.0,
+			"applies": "next_game", "default": 0.8, "min": 0.5, "max": 1.0,
 			"doc": "EASY: alien speed times this, and the time between aliens divided by it.",
 		},
 		"hard_scale": {
-			"default": 1.2, "min": 1.0, "max": 1.5,
+			"applies": "next_game", "default": 1.2, "min": 1.0, "max": 1.5,
 			"doc": "HARD: alien speed times this, and the time between aliens divided by it.",
 		},
 	},
@@ -166,7 +170,7 @@ const DEFAULTS := {
 	# 2,000 and ~340 ms at 10,000, which is where the ceiling comes from.
 	"leaderboard": {
 		"max_entries": {
-			"default": 1000, "min": 20, "max": 2000,
+			"applies": "next_save", "default": 1000, "min": 20, "max": 2000,
 			"doc": "Most scores kept on the board, best first. A run below the lowest of a full board is not stored; lowering this drops the lowest at the next save (the copy before is kept as .bak).",
 		},
 	},
@@ -190,15 +194,15 @@ const DEFAULTS := {
 	# carried over. SHIELD and BOOST work on a tap; NUKE needs a hold.
 	"items": {
 		"shield_charges": {
-			"default": 2, "min": 0, "max": 5,
+			"applies": "next_game", "default": 2, "min": 0, "max": 5,
 			"doc": "SHIELD uses each scene. While it is up, aliens that get through cost no energy.",
 		},
 		"boost_charges": {
-			"default": 2, "min": 0, "max": 5,
+			"applies": "next_game", "default": 2, "min": 0, "max": 5,
 			"doc": "BOOST uses each scene. While it runs, the turret fires faster.",
 		},
 		"nuke_charges": {
-			"default": 1, "min": 0, "max": 5,
+			"applies": "next_game", "default": 1, "min": 0, "max": 5,
 			"doc": "NUKE uses each scene. It destroys every alien in the air, scored as normal kills.",
 		},
 		"shield_seconds": {
@@ -231,6 +235,30 @@ const DEFAULTS := {
 		"bonus_per_step": {
 			"default": 50, "min": 0, "max": 500,
 			"doc": "Milestone bonus per combo step: at x10 with 50, the bonus is +500. 0 = combo shown but worth no points.",
+		},
+	},
+	# The kiosk itself (tickets 55, 56): the venue's sound level and the
+	# lockdown switches, on the staff screen's system tab. The levels are a
+	# ceiling for the visitors' Settings sliders, which turn down from here; the
+	# idle reset puts visitors back to this level, never above it. The tuned mix
+	# sits just under Master's limiter, so a hall that needs it louder turns up
+	# the speakers, not these.
+	"kiosk": {
+		"music_level": {
+			"default": 1.0, "min": 0.0, "max": 1.0,
+			"doc": "Music level for this venue, as a fraction of the tuned mix. 1 = the mix as tuned; 0 = no music. Visitors can only turn it down from here.",
+		},
+		"effects_level": {
+			"default": 1.0, "min": 0.0, "max": 1.0,
+			"doc": "Sound-effects level for this venue, as a fraction of the tuned mix. 1 = the mix as tuned; 0 = no effects. Visitors can only turn it down from here.",
+		},
+		"hide_cursor": {
+			"default": 1, "min": 0, "max": 1, "toggle": true,
+			"doc": "1 hides the mouse pointer (touch and a mouse still work). Release builds only, so development keeps its cursor.",
+		},
+		"keep_fullscreen": {
+			"default": 1, "min": 0, "max": 1, "toggle": true,
+			"doc": "1 puts the game back to full screen whenever it is shown in a window or brought back from minimised. Release builds only.",
 		},
 	},
 	"testing": {

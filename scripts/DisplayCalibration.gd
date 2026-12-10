@@ -1,9 +1,9 @@
 extends Control
 ## Staff screen: tune the venue readability settings at the kiosk (ticket 13).
 ##
-## One slider per staff setting in `game.cfg`, on three tabs: the display
-## (ticket 13), the alien size (ticket 21) and the timings (ticket 18). A
-## slider sets the value live, so the `Display` grade, the HUD strip and the
+## One slider per staff setting in `game.cfg`, one tab per section (`SECTIONS`):
+## the display (ticket 13), the alien size (ticket 21), the timings (ticket 18)
+## and the rest. A slider sets the value live, so the `Display` grade, the HUD strip and the
 ## alien rim and glow follow as it moves, and the test pattern on the left (a
 ## grey ramp, Thai text at three sizes, a photo with a ship, the energy meter,
 ## the pills) shows the result under the venue's real lights; the size and the
@@ -16,10 +16,15 @@ extends Control
 ## Reached only by holding the title's version stamp (Title.gd). No PIN, by the
 ## client's choice. The first piece of the staff settings ticket 56 asks for.
 ##
-## The last tab, data ("ข้อมูล", tickets 47-49), is the leaderboard's storage:
+## The data tab ("ข้อมูล", tickets 47-49) is the leaderboard's storage:
 ## the cap on rows, what is stored and when it was last saved, free disk space,
 ## the backups, any storage problem in red, and "back up now" and "restore the
 ## latest backup" (two taps). A problem here is what the title's ⚠ points at.
+##
+## The system tab ("ระบบ", tickets 55-58) holds the venue's music and effects
+## levels, the pointer and full-screen switches, the version, and "ปิดเกม":
+## two taps close the game for maintenance and tell the kiosk launcher not to
+## start it again (`Kiosk.staff_exit()`).
 
 ## Every staff setting, by tab, in the order the sliders show them: all of
 ## game.cfg except `testing`, a developer's seed that only debug builds read.
@@ -41,12 +46,14 @@ const SECTIONS := {
 		"staff_hold_seconds", "idle_seconds", "idle_warning_seconds",
 	],
 	"leaderboard": ["max_entries"],
+	"kiosk": ["music_level", "effects_level", "hide_cursor", "keep_fullscreen"],
 }
 ## The tabs' Thai names, in order.
 const TABS := {
 	"display": "การแสดงผล", "aliens": "ยานต่างดาว", "items": "ไอเทม",
 	"combo": "คอมโบ", "waves": "คลื่น", "difficulty": "ความยาก",
 	"feedback": "เอฟเฟกต์", "timing": "เวลา", "leaderboard": "ข้อมูล",
+	"kiosk": "ระบบ",
 }
 ## The display keys (the first tab), as the screen began with them.
 const KEYS: Array[String] = ["brightness", "contrast", "saturation", "shadow_lift", "alien_rim", "alien_glow", "hud_backing"]
@@ -92,6 +99,10 @@ const NAMES := {
 	"popup_scale": "ขนาดตัวเลขคะแนน",
 	"popup_seconds": "ตัวเลขคะแนนอยู่นาน",
 	"max_entries": "เก็บคะแนนสูงสุด (แถว)",
+	"music_level": "เสียงเพลงของงาน",
+	"effects_level": "เสียงเอฟเฟกต์ของงาน",
+	"hide_cursor": "ซ่อนลูกศรเมาส์",
+	"keep_fullscreen": "เต็มจอเสมอ",
 }
 ## A hint under a name, where the direction isn't obvious.
 const HINTS := {
@@ -99,7 +110,19 @@ const HINTS := {
 	"scale": "ใหญ่ = ยิงง่ายขึ้น",
 	"shake": "0 = ไม่สั่น",
 	"aim_assist_degrees": "0 = ไม่ช่วย",
+	"music_level": "ผู้เล่นลดได้ เพิ่มไม่ได้",
+	"effects_level": "ผู้เล่นลดได้ เพิ่มไม่ได้",
 }
+## When a change takes effect, for a key whose Config row says (ticket 56).
+## A key without `applies` takes effect at once; nothing needs a restart.
+const APPLIES_TEXT := {
+	"next_game": "มีผลเกมถัดไป",
+	"next_save": "มีผลเมื่อบันทึกคะแนนครั้งถัดไป",
+}
+const ON_TEXT := "เปิด"
+## Seconds an armed CLOSE GAME waits for its second tap.
+const CLOSE_CONFIRM_SECONDS := 4.0
+const CLOSE_TEXT := "ปิดเกม"
 const OFF_TEXT := "ปิด"
 ## Steps in the grey ramp (0 = black, last = white).
 const RAMP_STEPS := 11
@@ -116,6 +139,9 @@ var save_path: String = Config.OVERRIDE_PATH
 var exit_target: Callable = SceneRouter.show_title
 ## Where "manage board" goes (ticket 52); a test swaps it too.
 var manage_target: Callable = SceneRouter.show_leaderboard_admin
+## What "close game" calls (ticket 58); returns false if it couldn't. A test
+## swaps it, so the test run never quits.
+var close_target: Callable = Kiosk.staff_exit
 
 ## The values to put back on leaving without saving.
 var _snapshot := {}
@@ -138,6 +164,12 @@ var _acknowledge_button: Button
 var _manage_button: Button
 ## Seconds left for RESTORE's second tap, or 0 while it isn't armed.
 var _restore_armed: float = 0.0
+## The system tab's lines and CLOSE GAME (ticket 58), shown on that tab only.
+var _system_box: VBoxContainer
+var _system_lines: Label
+var _system_result: Label
+var _close_button: Button
+var _close_armed: float = 0.0
 
 @onready var _ramp: HBoxContainer = $Pattern/Box/Ramp
 @onready var _tabs: HFlowContainer = $Controls/Box/Tabs
@@ -159,6 +191,7 @@ func _ready() -> void:
 	_build_ramp()
 	_build_tabs()
 	_build_data_box()
+	_build_system_box()
 	_build_rows()
 	$Pattern/Box/Samples/Hud/EnergyMeter.show_energy(70, 100, false)
 	_save_button.pressed.connect(save)
@@ -179,6 +212,10 @@ func _process(delta: float) -> void:
 		_restore_armed -= delta
 		if _restore_armed <= 0.0:
 			_disarm_restore()
+	if _close_armed > 0.0:
+		_close_armed -= delta
+		if _close_armed <= 0.0:
+			_disarm_close()
 
 
 ## Every setting as it is now, "section/key" -> value.
@@ -308,6 +345,10 @@ func _value_text(key: String, value: float) -> String:
 	var spec: Dictionary = Config.DEFAULTS[section][key]
 	if spec.get("off", false) and value == 0.0:
 		return OFF_TEXT
+	if spec.get("toggle", false):
+		return ON_TEXT if roundi(value) == 1 else OFF_TEXT
+	if key.ends_with("_level"):
+		return "%d%%" % roundi(value * 100.0)
 	if key.ends_with("_seconds"):
 		return ("%d วิ" % roundi(value)) if typeof(spec["default"]) == TYPE_INT or value >= 10.0 else ("%.1f วิ" % value)
 	if typeof(spec["default"]) == TYPE_INT:
@@ -335,7 +376,7 @@ func _build_rows() -> void:
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(name_label)
 		var key_label := Label.new()
-		key_label.text = key if not HINTS.has(key) else "%s · %s" % [key, HINTS[key]]
+		key_label.text = key_line(section, key)
 		key_label.add_theme_font_size_override("font_size", 11 if compact else 12)
 		key_label.add_theme_color_override("font_color", Color(0.7, 0.76, 0.88))
 		# The long timing keys would widen the column past the panel.
@@ -413,6 +454,79 @@ func _data_button(node_name: String, text: String, action: Callable) -> Button:
 	button.add_theme_font_size_override("font_size", 15)
 	button.pressed.connect(action)
 	return button
+
+
+## The small line under a setting's name: when it takes effect (if not at
+## once), its game.cfg key, and a hint where the direction isn't obvious.
+static func key_line(tab: String, key: String) -> String:
+	var parts: PackedStringArray = []
+	var applies: String = Config.DEFAULTS[tab][key].get("applies", "")
+	if not applies.is_empty():
+		parts.append(APPLIES_TEXT[applies])
+	parts.append(key)
+	if HINTS.has(key):
+		parts.append(HINTS[key])
+	return " · ".join(parts)
+
+
+func _build_system_box() -> void:
+	_system_box = VBoxContainer.new()
+	_system_box.name = "System"
+	_system_box.add_theme_constant_override("separation", 6)
+	_system_lines = _data_label(15, Color(0.86, 0.91, 1.0))
+	_system_lines.name = "Lines"
+	_system_lines.text = system_status_text()
+	_system_box.add_child(_system_lines)
+	var row := HBoxContainer.new()
+	row.name = "Actions"
+	_close_button = _data_button("CloseButton", CLOSE_TEXT, press_close)
+	row.add_child(_close_button)
+	_system_box.add_child(row)
+	_system_result = _data_label(14, Color(0.8, 0.87, 1.0))
+	_system_result.name = "Result"
+	_system_box.add_child(_system_result)
+	$Controls/Box.add_child(_system_box)
+
+
+## The system tab's lines: the version, and what the settings above do.
+static func system_status_text() -> String:
+	return "\n".join(PackedStringArray([
+		"เวอร์ชัน %s" % load("res://scripts/Title.gd").version_text(),
+		"ทุกค่ามีผลทันที ไม่ต้องเปิดเกมใหม่ (ยกเว้นที่เขียนว่ามีผลเกมถัดไป)",
+		"ซ่อนลูกศรและเต็มจอเสมอ ทำงานเฉพาะเกมตัวจริง",
+	]))
+
+
+## CLOSE GAME takes two taps: the first arms it, the second within
+## CLOSE_CONFIRM_SECONDS closes the game and tells the kiosk launcher not to
+## start it again. Unsaved values are lost, as with BACK; the armed text says so.
+func press_close() -> void:
+	if _close_armed <= 0.0:
+		_close_armed = CLOSE_CONFIRM_SECONDS
+		_close_button.text = "ยืนยันปิดเกม?"
+		_close_button.theme_type_variation = &"KeyDanger"
+		_system_result.text = "กดอีกครั้งเพื่อปิดเกม เครื่องจะไม่เปิดเกมใหม่เองจนกว่าจะเปิดเกมหรือรีสตาร์ทเครื่อง"
+		if has_unsaved_changes():
+			_system_result.text += "\nค่าที่ยังไม่ได้บันทึกจะหายไป"
+		return
+	_disarm_close()
+	if not close_target.call():
+		_system_result.text = Kiosk.last_problem
+
+
+func is_close_armed() -> bool:
+	return _close_armed > 0.0
+
+
+func has_unsaved_changes() -> bool:
+	return current_values() != _snapshot
+
+
+func _disarm_close() -> void:
+	_close_armed = 0.0
+	if _close_button != null:
+		_close_button.text = CLOSE_TEXT
+		_close_button.theme_type_variation = &"MenuPill"
 
 
 ## The data tab's status, for the screen and for tests.
@@ -544,3 +658,7 @@ func _refresh() -> void:
 	_disarm_restore()
 	_data_result.text = ""
 	_refresh_data()
+	_disarm_close()
+	if _system_box != null:
+		_system_box.visible = section == "kiosk"
+		_system_result.text = ""

@@ -48,6 +48,10 @@ IdleWatch="*res://autoload/IdleWatch.gd"
 ; How long visitors really play (ticket 40): one CSV line per run in
 ; user://sessions.csv. Last: it is told about every screen change by SceneRouter.
 SessionLog="*res://autoload/SessionLog.gd"
+; The kiosk itself (tickets 55, 58): hides the pointer, keeps the window full
+; screen (release builds only) and closes the game for staff, leaving the flag
+; that tells the launcher not to start it again.
+Kiosk="*res://autoload/Kiosk.gd"
 
 [display]
 
@@ -58,10 +62,12 @@ SessionLog="*res://autoload/SessionLog.gd"
 ; or resizing scales the picture instead of changing it.
 window/size/viewport_width=1152
 window/size/viewport_height=648
-; The kiosk runs fullscreen. 3 is exclusive fullscreen, which on a touchscreen
-; avoids a title bar a child can poke at; the "keep" aspect below letterboxes
-; the 16:9 picture on any other panel. Browsers ignore this, so the web build is
-; unaffected. Tools that need a fixed size (tools/Shoot.gd) switch back to windowed.
+; The kiosk runs fullscreen. 3 is (borderless) fullscreen, which on a
+; touchscreen avoids a title bar a child can poke at; the Kiosk autoload puts
+; it back if anything makes it a window (release builds). The "keep" aspect
+; below letterboxes the 16:9 picture on any other panel. Browsers ignore this,
+; so the web build is unaffected. Tools that need a fixed size (tools/Shoot.gd)
+; switch back to windowed.
 window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"

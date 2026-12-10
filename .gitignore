@@ -31,3 +31,6 @@ planning/
 # 50-100 MB each before decimation; only the processed exports under assets/ ship.
 # temp/.gdignore keeps Godot from importing them as well.
 /temp/
+
+# The operator manual's intermediate HTML (tools/build_manual.py); the .md and .pdf are kept.
+deploy/OPERATOR_MANUAL.html

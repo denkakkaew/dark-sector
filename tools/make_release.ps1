@@ -5,7 +5,9 @@
 .DESCRIPTION
     Exports the "Windows Desktop" preset (the game data is embedded in the
     .exe), then zips it with the install script, the install guide, the kiosk
-    checklist, a VERSION.txt and SHA-256 checksums. The version is
+    checklist, the kiosk launcher and its setup script, the operator manual
+    (PDF; build it first with tools/build_manual.py), a VERSION.txt and SHA-256
+    checksums. The version is
     application/config/version in project.godot: bump it there for every
     build handed to the client.
 
@@ -49,6 +51,11 @@ if (-not (Test-Path (Join-Path $Out "DarkSector.exe"))) { throw "The export made
 Copy-Item (Join-Path $Root "deploy\install.ps1") $Out
 Copy-Item (Join-Path $Root "deploy\INSTALL.md") $Out
 Copy-Item (Join-Path $Root "KIOSK_SETUP.md") $Out
+Copy-Item (Join-Path $Root "deploy\kiosk\DarkSectorKiosk.ps1") $Out
+Copy-Item (Join-Path $Root "deploy\kiosk\setup-kiosk.ps1") $Out
+$Manual = Join-Path $Root "deploy\OPERATOR_MANUAL.pdf"
+if (-not (Test-Path $Manual)) { throw "No deploy\OPERATOR_MANUAL.pdf: run python tools\build_manual.py first." }
+Copy-Item $Manual $Out
 Set-Content -Path (Join-Path $Out "VERSION.txt") -Value $Version -Encoding ASCII
 
 $Lines = foreach ($file in Get-ChildItem $Out -File | Sort-Object Name) {
