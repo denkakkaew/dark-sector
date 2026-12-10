@@ -10,6 +10,8 @@ signal got_through
 
 const HIT_EFFECT_SCENE := preload("res://scenes/HitEffect.tscn")
 const RIM_SHADER := preload("res://assets/shaders/ship_rim.gdshader")
+## How much higher each further armour hit rings than the one before.
+const ARMOUR_PITCH_STEP: float = 0.1
 const EARTH_Z: float = 9.0
 
 ## The hulls the fleet is drawn from, one picked per ship as it spawns.
@@ -322,7 +324,9 @@ func _show_armour_damage() -> void:
 	The sound says the same thing: a metallic ring rather than an explosion, so
 	the ear also hears a hit that did not finish the job.
 	"""
-	Audio.play("armour_hit", -3.0, 0.06)
+	# Higher with every hit, so the ear hears the armour giving way (ticket 20):
+	# the first hit rings at its own pitch, each one after a step above it.
+	Audio.play("armour_hit", -3.0, 0.04, 1.0 + ARMOUR_PITCH_STEP * float(_hits_taken - 1))
 	var effect := HIT_EFFECT_SCENE.instantiate()
 	get_parent().add_child(effect)
 	effect.global_position = global_position

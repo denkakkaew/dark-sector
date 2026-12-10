@@ -1,6 +1,14 @@
 """Generate Dark Sector's placeholder sound set.
 
-Every file under `assets/audio/` is written by this script. They are stand-ins:
+**Not every file under `assets/audio/` comes from here any more.** The music
+beds (`music/menu`, `learn`, `battle`) and the explosions (`sfx/alien_explode_*`,
+`sfx/carrier_explode_*`) are generated *recordings*, made with a music and an
+effects generator and prepared for the game by `tools/prepare_audio.py`, which
+keeps their originals in the gitignored `temp/audio_sources/`. This script
+never writes those names. What it still makes are the effects below, and the
+armour-hit takes (`sfx/armour_hit_1..4`, tracker ticket 20).
+
+The files it writes are stand-ins:
 synthesised from sine, square and noise with the Python standard library and
 nothing else, deliberately crude, and meant to be replaced one at a time by real
 recordings or a sound designer's set. The point of having them is that the game
@@ -36,7 +44,18 @@ MUSIC_DIR = os.path.join(REPO, "assets", "audio", "music")
 
 # Seeded so the noise beds come out the same on every run — an unseeded
 # generator would rewrite every explosion in the repo each time this is touched.
-RNG = random.Random(20260804)
+SEED = 20260804
+RNG = random.Random(SEED)
+
+# -1 dBFS: no file this writes comes closer to full scale.
+PEAK_CEILING = 10.0 ** (-1.0 / 20.0) * 0.995
+
+
+def use_rng(name):
+    """Give a sound its own seeded generator, so its noise never depends on
+    which sounds were made before it (or whether they still are)."""
+    global RNG
+    RNG = random.Random("%d:%s" % (SEED, name))
 
 
 # --------------------------------------------------------------------------
@@ -127,6 +146,12 @@ def sweep_lowpass(buf, start_hz, end_hz):
     return out
 
 
+def soften(buf, cutoff):
+    """Two one-pole lowpasses in a row (12 dB/octave): what actually takes the
+    fizz off noise on a small kiosk speaker."""
+    return lowpass(lowpass(buf, cutoff), cutoff)
+
+
 def mix(*buffers):
     length = max(len(b) for b in buffers)
     out = [0.0] * length
@@ -159,9 +184,11 @@ def normalize(buf, peak=0.86):
 
 
 def write(directory, name, buf, peak=0.86):
+    """16-bit mono. Peak-normalised to `peak`, or written as it is when `peak`
+    is None (a buffer already mastered)."""
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, name + ".wav")
-    samples = normalize(buf, peak)
+    samples = buf if peak is None else normalize(buf, peak)
     frames = bytearray()
     for sample in samples:
         clamped = max(-1.0, min(1.0, sample))
@@ -205,30 +232,56 @@ def sfx_laser():
     return envelope(mix(gain(body, 0.7), air), attack=0.002, power=3.0)
 
 
-def sfx_alien_explode():
-    low = osc(0.45, 180.0, 45.0, "sine")
-    burst = sweep_lowpass(noise(0.45), 4200.0, 320.0)
-    return envelope(mix(gain(burst, 0.9), gain(low, 0.6)), attack=0.002, power=2.2)
+ARMOUR_HIT_TAKES = [
+    # ring base (Hz), how far it bends down, seconds
+    {"base": 900.0, "bend": 0.87, "seconds": 0.18},
+    {"base": 820.0, "bend": 0.9, "seconds": 0.21},
+    {"base": 980.0, "bend": 0.85, "seconds": 0.17},
+    {"base": 860.0, "bend": 0.88, "seconds": 0.2},
+]
+# Loudness (dB, the loudest 0.4 s of RMS) the takes are matched at: the level
+# the single armour_hit had, so the battle's mix does not move.
+ARMOUR_HIT_LOUDNESS = -18.0
 
 
-def sfx_carrier_explode():
-    """The ore carrier's death. Longer and an octave lower than a scout's — the
-    hardest kill on the field should not sound the same as the easiest."""
-    low = osc(0.95, 130.0, 30.0, "sine")
-    burst = sweep_lowpass(noise(0.95), 3200.0, 160.0)
-    crack = envelope(gain(noise(0.08), 0.8), attack=0.001, power=4.0)
-    return envelope(mix(gain(burst, 1.0), gain(low, 0.85), crack), attack=0.002, power=1.8)
-
-
-def sfx_armour_hit():
+def armour_hit(take):
     """A hit the carrier walked away from. Metallic and unsatisfying on purpose:
-    it has to read as 'that landed, keep shooting', not as a kill."""
+    it has to read as 'that landed, keep shooting', not as a kill. Sine partials
+    at inharmonic ratios make the metal — the old triangle waves' stacked
+    harmonics were the shrill part — and the tick is softened noise. Four takes,
+    so repeated hits on one carrier don't sound like one sample (ticket 20)."""
+    knobs = ARMOUR_HIT_TAKES[take]
+    seconds, base, bend = knobs["seconds"], knobs["base"], knobs["bend"]
     ring = mix(
-        gain(osc(0.18, 900.0, 780.0, "triangle"), 0.6),
-        gain(osc(0.18, 1370.0, 1200.0, "triangle"), 0.35),
+        gain(osc(seconds, base, base * bend, "sine"), 0.6),
+        gain(osc(seconds, base * 1.52, base * 1.52 * bend, "sine"), 0.32),
+        gain(osc(seconds, base * 2.31, base * 2.31 * bend, "sine"), 0.14),
     )
-    tick = gain(sweep_lowpass(noise(0.05), 6000.0, 1500.0), 0.5)
+    tick = gain(envelope(soften(noise(0.04), 3500.0), attack=0.0005, power=3.0), 0.45)
     return envelope(mix(ring, tick), attack=0.001, power=3.0)
+
+
+def loudness_db(buf, window=0.4):
+    """The loudest `window` of RMS, in dB."""
+    size = min(len(buf), max(1, int(window * SAMPLE_RATE)))
+    sums = [0.0]
+    for sample in buf:
+        sums.append(sums[-1] + sample * sample)
+    hop = max(1, size // 4)
+    best = max((sums[i + size] - sums[i]) / size for i in range(0, len(buf) - size + 1, hop))
+    return 10.0 * math.log10(best + 1e-12)
+
+
+def master_family(bufs, target_db):
+    """Every take at the same loudness, as near `target_db` as the take with the
+    least headroom allows under the -1 dBFS ceiling."""
+    reachable = target_db
+    for buf in bufs:
+        scale = 10.0 ** ((target_db - loudness_db(buf)) / 20.0)
+        peak = max(abs(s) for s in buf) * scale
+        if peak > PEAK_CEILING:
+            reachable = min(reachable, target_db + 20.0 * math.log10(PEAK_CEILING / peak))
+    return [gain(buf, 10.0 ** ((reachable - loudness_db(buf)) / 20.0)) for buf in bufs]
 
 
 def sfx_leak():
@@ -314,112 +367,9 @@ def sfx_game_over():
 
 
 # --------------------------------------------------------------------------
-# Music
-# --------------------------------------------------------------------------
-
-# Both beds are written to loop: they are an exact number of bars long, the
-# first beat lands on sample zero, and nothing is scheduled late enough to still
-# be ringing at the end. `Audio.gd` sets AudioStreamWAV.loop_mode at load time
-# rather than relying on import settings, so the seam is a wrap, not a restart.
-
-MENU_BARS = 4
-MENU_BAR_SECONDS = 3.0
-
-
-def music_menu():
-    """The title, briefing, quiz and results bed. Slow, wide and harmonically
-    still — it plays under the fact card, which is the screen in this game that
-    most needs a child's attention on the words rather than the sound."""
-    total = MENU_BARS * MENU_BAR_SECONDS
-    canvas = [0.0] * int(total * SAMPLE_RATE)
-    chords = [
-        ["C3", "G3", "C4", "E4"],
-        ["A3", "E4", "A4", "C5"],
-        ["F3", "C4", "F4", "A4"],
-        ["G3", "D4", "G4", "B4"],
-    ]
-    for bar, chord in enumerate(chords):
-        at = bar * MENU_BAR_SECONDS
-        for voice, name in enumerate(chord):
-            pad = envelope(
-                osc(MENU_BAR_SECONDS * 0.96, note_hz(NOTES[name]), shape="triangle"),
-                attack=0.5,
-                release=1.4,
-                power=1.6,
-            )
-            # A few cents of detune between voices, so four oscillators read as
-            # a chord with air in it instead of one thick buzzing note.
-            shimmer = envelope(
-                osc(
-                    MENU_BAR_SECONDS * 0.96,
-                    note_hz(NOTES[name]) * (2.0 ** (6.0 / 1200.0)),
-                    shape="sine",
-                ),
-                attack=0.6,
-                release=1.4,
-                power=1.6,
-            )
-            place(canvas, pad, at, 0.16 - voice * 0.02)
-            place(canvas, shimmer, at, 0.12)
-        # A single high note per bar, so the loop has something to be counted by.
-        place(canvas, tone(["G5", "A5", "C6", "D5"][bar], 1.2, "sine"), at + 0.4, 0.10)
-    return canvas
-
-
-BATTLE_BEATS = 32
-BATTLE_BEAT_SECONDS = 0.375  # 160 bpm
-
-
-def music_battle():
-    """The bed under the shooting. Faster, thinner and mostly rhythm: it has to
-    sit beneath lasers firing five times a second and explosions on top of that,
-    so the melody is a plain arpeggio and the low end is left free for them."""
-    total = BATTLE_BEATS * BATTLE_BEAT_SECONDS
-    canvas = [0.0] * int(total * SAMPLE_RATE)
-
-    bassline = ["C3", "C3", "G3", "C3", "A3", "A3", "E3", "G3"]
-    arpeggio = ["C5", "E5", "G5", "E5", "A4", "C5", "E5", "C5",
-                "F4", "A4", "C5", "A4", "G4", "B4", "D5", "G4"]
-
-    for beat in range(BATTLE_BEATS):
-        at = beat * BATTLE_BEAT_SECONDS
-
-        # Kick on every other beat: the pulse the scene is paced to.
-        if beat % 2 == 0:
-            kick = envelope(osc(0.16, 150.0, 45.0, "sine"), attack=0.001, power=3.0)
-            place(canvas, kick, at, 0.5)
-
-        # Off-beat hat, quiet, just to keep the grid audible under gunfire.
-        if beat % 2 == 1:
-            hat = envelope(gain(noise(0.05), 0.5), attack=0.001, power=4.0)
-            place(canvas, hat, at, 0.12)
-
-        bass_name = bassline[(beat // 4) % len(bassline)]
-        bass = envelope(
-            osc(BATTLE_BEAT_SECONDS * 0.9, note_hz(NOTES[bass_name]), shape="saw"),
-            attack=0.01,
-            power=2.0,
-        )
-        place(canvas, lowpass(bass, 500.0), at, 0.30)
-
-        lead_name = arpeggio[beat % len(arpeggio)]
-        lead = envelope(
-            osc(BATTLE_BEAT_SECONDS * 0.8, note_hz(NOTES[lead_name]), shape="square"),
-            attack=0.005,
-            power=2.4,
-        )
-        place(canvas, lead, at, 0.13)
-
-    return canvas
-
-
-# --------------------------------------------------------------------------
 
 SFX = {
     "laser": sfx_laser,
-    "alien_explode": sfx_alien_explode,
-    "carrier_explode": sfx_carrier_explode,
-    "armour_hit": sfx_armour_hit,
     "leak": sfx_leak,
     "quiz_correct": sfx_quiz_correct,
     "quiz_wrong": sfx_quiz_wrong,
@@ -432,20 +382,23 @@ SFX = {
     "game_over": sfx_game_over,
 }
 
-MUSIC = {
-    "menu": music_menu,
-    "battle": music_battle,
-}
-
 
 def main():
     for name, build in sorted(SFX.items()):
+        use_rng(name)
         write(SFX_DIR, name, build())
-    for name, build in sorted(MUSIC.items()):
-        # Beds are written well under full scale: they are mixed on their own bus
-        # and normalising them to the same peak as an explosion would leave the
-        # music competing with the game.
-        write(MUSIC_DIR, name, build(), peak=0.55)
+    # The armour hit is a set of takes, matched on loudness and written as they
+    # are (write() would peak-normalise each one on its own and undo that).
+    takes = []
+    for take in range(len(ARMOUR_HIT_TAKES)):
+        use_rng("armour_hit_%d" % (take + 1))
+        takes.append(armour_hit(take))
+    for take, buf in enumerate(master_family(takes, ARMOUR_HIT_LOUDNESS), start=1):
+        write(SFX_DIR, "armour_hit_%d" % take, buf, peak=None)
+    # The single file the takes replace, so it can't shadow them.
+    for stale in ("armour_hit.wav", "armour_hit.wav.import"):
+        if os.path.exists(os.path.join(SFX_DIR, stale)):
+            os.remove(os.path.join(SFX_DIR, stale))
 
 
 if __name__ == "__main__":
