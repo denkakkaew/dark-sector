@@ -110,6 +110,48 @@ const DEFAULTS := {
 			"doc": "A shot this close (in degrees) to a ship, seen from the player's eye, snaps onto it; further off, it flies where the finger is. 0 = no help.",
 		},
 	},
+	# The battle's pace (tickets 40-42): one set of settings for all four scenes,
+	# as multipliers on each scene's own table, so the designed rise in difficulty
+	# from ISS to Earth is kept. Read at the start of each scene, so a change
+	# takes effect from the next one.
+	"waves": {
+		"waves_per_scene": {
+			"default": 1, "min": 1, "max": 5,
+			"doc": "How many waves each scene's aliens come in, with a short break and a banner between them. 1 = one continuous stream.",
+		},
+		"wave_break_seconds": {
+			"default": 2.0, "min": 1.0, "max": 5.0,
+			"doc": "The breather between waves.",
+		},
+		"alien_count": {
+			"default": 1.0, "min": 0.5, "max": 1.5,
+			"doc": "Multiplies how many aliens each scene sends (ISS 12, Moon 16, Mars 20, Earth 26 at 1).",
+		},
+		"spawn_interval": {
+			"default": 1.0, "min": 0.5, "max": 1.5,
+			"doc": "Multiplies the time between one alien and the next. Below 1 = they come faster.",
+		},
+		"alien_speed": {
+			"default": 1.0, "min": 0.5, "max": 1.5,
+			"doc": "Multiplies how fast the aliens fly.",
+		},
+		"time_limit_seconds": {
+			"default": 60.0, "min": 20.0, "max": 120.0,
+			"doc": "The longest a scene's battle can last; it ends (as held) when the time is up.",
+		},
+	},
+	# The visitors' EASY / MEDIUM / HARD (ticket 42): EASY slows the aliens and
+	# spaces them out, HARD speeds both up; MEDIUM is the tuned game.
+	"difficulty": {
+		"easy_scale": {
+			"default": 0.8, "min": 0.5, "max": 1.0,
+			"doc": "EASY: alien speed times this, and the time between aliens divided by it.",
+		},
+		"hard_scale": {
+			"default": 1.2, "min": 1.0, "max": 1.5,
+			"doc": "HARD: alien speed times this, and the time between aliens divided by it.",
+		},
+	},
 	# Non-audio feedback (ticket 34): what a child sees when the hall is too loud
 	# to hear the game.
 	"feedback": {

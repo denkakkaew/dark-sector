@@ -156,7 +156,9 @@ static func highlight_numbers(fact: String) -> String:
 ## The story panel's mission intel, all read off the scene's wave table: how
 ## many ships, how long, and what to watch for (`CampaignData.watch_for`).
 func _fill_intel(index: int) -> void:
-	var table := CampaignData.wave(index)
+	# The battle as it will really be fought: the staff settings and the
+	# visitor's difficulty applied, so the intel never promises another fight.
+	var table := CampaignData.battle_plan(index, GameState.difficulty_scale())
 	var row := HBoxContainer.new()
 	row.name = "Row"
 	row.add_theme_constant_override("separation", 6)

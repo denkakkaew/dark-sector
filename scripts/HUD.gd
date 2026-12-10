@@ -61,6 +61,7 @@ var exit_target: Callable = _exit_to_title
 @onready var _enemies_label: Label = $EnemiesPanel/Row/Words/Count
 @onready var _items_box: HBoxContainer = $Items
 @onready var _flash: ColorRect = $Flash
+@onready var _wave_banner: Label = $WaveBanner
 @onready var _pause_panel: Control = $PausePanel
 @onready var _resume_button: Button = $PausePanel/Center/Card/Box/ResumeButton
 @onready var _exit_button: Button = $PausePanel/Center/Card/Box/ExitButton
@@ -81,13 +82,14 @@ var _item_buttons := {}
 var _exit_armed_for: float = 0.0
 var _milestone_tween: Tween
 var _flash_tween: Tween
+var _banner_tween: Tween
 
 
 func _ready() -> void:
 	# The cards and the pause menu have to answer while the tree is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Everything that animates the battle stops with it.
-	for node in [_edge_pulse, _energy_meter, _popups, _combo_panel, _items_box, _flash]:
+	for node in [_edge_pulse, _energy_meter, _popups, _combo_panel, _items_box, _flash, _wave_banner]:
 		node.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_game_over_panel.hide()
 	_cleared_panel.hide()
@@ -106,6 +108,7 @@ func _ready() -> void:
 	GameState.item_effect_changed.connect(func(_k: String, _a: bool) -> void: _refresh_items())
 	GameState.combo_changed.connect(_on_combo_changed)
 	GameState.combo_milestone.connect(_on_combo_milestone)
+	GameState.wave_started.connect(show_wave)
 	_retry_button.pressed.connect(_on_retry_pressed)
 	_continue_button.pressed.connect(_on_continue_pressed)
 	_pause_button.pressed.connect(press_pause)
@@ -237,6 +240,28 @@ func _on_combo_milestone(combo: int, bonus: int) -> void:
 	_milestone_tween.tween_property(_combo_milestone, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_milestone_tween.tween_interval(0.7)
 	_milestone_tween.tween_property(_combo_milestone, "modulate:a", 0.0, 0.4)
+
+
+# ---- Waves (ticket 41) -------------------------------------------------------------
+
+## "คลื่นที่ n/N": pops in, holds through the breather, fades.
+func show_wave(wave: int, total: int) -> void:
+	_wave_banner.text = "คลื่นที่ %d/%d" % [wave, total]
+	if _banner_tween != null and _banner_tween.is_valid():
+		_banner_tween.kill()
+	_wave_banner.visible = true
+	_wave_banner.modulate.a = 1.0
+	_wave_banner.pivot_offset = _wave_banner.size * 0.5
+	_wave_banner.scale = Vector2.ONE * 1.4
+	_banner_tween = _wave_banner.create_tween()
+	_banner_tween.tween_property(_wave_banner, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_banner_tween.tween_interval(maxf(0.4, Config.get_float("waves", "wave_break_seconds") - 0.8))
+	_banner_tween.tween_property(_wave_banner, "modulate:a", 0.0, 0.5)
+	_banner_tween.tween_callback(func() -> void: _wave_banner.visible = false)
+
+
+func wave_banner_text() -> String:
+	return _wave_banner.text if _wave_banner.visible else ""
 
 
 # ---- Popups and flashes (tickets 33-34) -------------------------------------------

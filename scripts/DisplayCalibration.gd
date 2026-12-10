@@ -27,6 +27,8 @@ const SECTIONS := {
 		"shield_seconds", "boost_seconds", "boost_fire_rate", "nuke_hold_seconds",
 	],
 	"combo": ["window_seconds", "milestone_every", "bonus_per_step"],
+	"waves": ["waves_per_scene", "wave_break_seconds", "alien_count", "spawn_interval", "alien_speed", "time_limit_seconds"],
+	"difficulty": ["easy_scale", "hard_scale"],
 	"feedback": ["shake", "popup_scale", "popup_seconds"],
 	"timing": [
 		"briefing_min_read_seconds", "briefing_countdown_seconds", "briefing_auto_advance_seconds",
@@ -37,7 +39,8 @@ const SECTIONS := {
 ## The tabs' Thai names, in order.
 const TABS := {
 	"display": "การแสดงผล", "aliens": "ยานต่างดาว", "items": "ไอเทม",
-	"combo": "คอมโบ", "feedback": "เอฟเฟกต์", "timing": "เวลา",
+	"combo": "คอมโบ", "waves": "คลื่น", "difficulty": "ความยาก",
+	"feedback": "เอฟเฟกต์", "timing": "เวลา",
 }
 ## The display keys (the first tab), as the screen began with them.
 const KEYS: Array[String] = ["brightness", "contrast", "saturation", "shadow_lift", "alien_rim", "alien_glow", "hud_backing"]
@@ -69,6 +72,14 @@ const NAMES := {
 	"window_seconds": "คอมโบต้องยิงภายใน",
 	"milestone_every": "โบนัสทุก ๆ",
 	"bonus_per_step": "โบนัสต่อคอมโบ",
+	"waves_per_scene": "จำนวนคลื่นต่อด่าน",
+	"wave_break_seconds": "พักระหว่างคลื่น",
+	"alien_count": "จำนวนยาน (เท่า)",
+	"spawn_interval": "ระยะห่างยาน (เท่า)",
+	"alien_speed": "ความเร็วยาน (เท่า)",
+	"time_limit_seconds": "เวลาต่อด่าน",
+	"easy_scale": "ง่าย: ความเร็ว (เท่า)",
+	"hard_scale": "ยาก: ความเร็ว (เท่า)",
 	"shake": "จอสั่น",
 	"popup_scale": "ขนาดตัวเลขคะแนน",
 	"popup_seconds": "ตัวเลขคะแนนอยู่นาน",
@@ -221,9 +232,9 @@ func _build_tabs() -> void:
 		tab.button_group = group
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.theme_type_variation = &"ChoicePill"
-		tab.custom_minimum_size = Vector2(150, 36)
+		tab.custom_minimum_size = Vector2(110, 34)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.add_theme_font_size_override("font_size", 17)
+		tab.add_theme_font_size_override("font_size", 15)
 		tab.set_pressed_no_signal(name == section)
 		tab.pressed.connect(show_section.bind(name))
 		_tabs.add_child(tab)
@@ -305,6 +316,15 @@ func _build_rows() -> void:
 		_value_labels[key] = value_label
 
 
+## Real visits so far (SessionLog): how many, the last one, the median of ten.
+static func session_summary_text() -> String:
+	var summary: Dictionary = SessionLog.summary()
+	if summary["runs"] == 0:
+		return "ยังไม่มีรอบที่บันทึกเวลาไว้"
+	return "เล่นไปแล้ว %d รอบ · รอบล่าสุด %s · มัธยฐาน 10 รอบ %s" % [
+		summary["runs"], GameState.format_time(summary["last"]), GameState.format_time(summary["median"])]
+
+
 ## A slider on the tab showing, for tests.
 func slider(key: String) -> HSlider:
 	return _sliders[key]
@@ -327,5 +347,8 @@ func _refresh() -> void:
 		(_value_labels[key] as Label).text = _value_text(key, value)
 		parts.append(("%s=%d" % [key, roundi(value)]) if typeof(spec["default"]) == TYPE_INT else ("%s=%.2f" % [key, value]))
 	_readout.text = "  ".join(parts)
-	# The values line is for the Display Test Log, which records the display tab.
-	_readout.visible = section == "display"
+	# The values line is for the Display Test Log, which records the display tab;
+	# the timing tab shows how long real visits take (ticket 40) instead.
+	_readout.visible = section == "display" or section == "timing"
+	if section == "timing":
+		_readout.text = session_summary_text()

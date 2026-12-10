@@ -28,6 +28,9 @@ signal leak_blocked
 signal combo_changed(combo: int)
 ## A combo milestone: the count reached and the bonus it paid.
 signal combo_milestone(combo: int, bonus: int)
+## A wave of the scene's battle is about to come (tickets 41): its number and
+## how many there are. Only sent when a scene has more than one.
+signal wave_started(wave: int, total: int)
 
 const MAX_ENERGY: float = 100.0
 ## Energy lost per alien that gets through — five leaks end a full bar.
@@ -63,12 +66,23 @@ var quiz_answer_order: PackedInt32Array = []
 var player_name: String = ""
 
 enum Difficulty { EASY, MEDIUM, HARD }
-## Chosen in the title's settings panel. **Nothing reads this yet** — the modes'
-## actual effect on waves, speed and timing is a later ticket; the menu exists
-## now so the choice and its plumbing are in place when it lands. Like
+## Chosen in the title's settings panel. Since ticket 42 it scales the battle:
+## EASY slows the aliens and spaces them out, HARD the reverse
+## (`difficulty_scale()`, read by `CampaignData.battle_plan()`). Like
 ## `player_name` it belongs to the kiosk session, not the run, so
 ## `reset_campaign()` leaves it alone and `IdleWatch` puts it back to MEDIUM.
 var difficulty: Difficulty = Difficulty.MEDIUM
+## How the visitors' difficulty scales the aliens' speed and pace (ticket 42):
+## Config's easy_scale / hard_scale, 1 for MEDIUM.
+func difficulty_scale() -> float:
+	match difficulty:
+		Difficulty.EASY:
+			return Config.get_float("difficulty", "easy_scale")
+		Difficulty.HARD:
+			return Config.get_float("difficulty", "hard_scale")
+	return 1.0
+
+
 ## True between `start_scene()` and the scene or the run ending. Gates both timers.
 var scene_running: bool = false
 
@@ -149,7 +163,7 @@ func reset_campaign() -> void:
 
 func start_scene(index: int) -> void:
 	scene_index = clampi(index, 1, CampaignData.count())
-	scene_time_left = CampaignData.wave(scene_index)["time_limit"]
+	scene_time_left = CampaignData.battle_plan(scene_index, difficulty_scale())["time_limit"]
 	scene_running = true
 	_reset_battle_extras()
 	for kind in ITEMS:

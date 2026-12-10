@@ -143,6 +143,12 @@ func test_the_display_defaults_are_the_bright_venue_preset() -> void:
 	assert_float(config.get_float("aliens", "hitbox_scale")).is_equal(1.25)
 	assert_float(config.get_float("aliens", "aim_assist_degrees")).is_equal(8.0)
 	assert_int(config.get_int("testing", "show_hitboxes")).is_equal(0)
+	# Ticket 40-42: today's battle by default (one wave, x1, 60 s).
+	assert_int(config.get_int("waves", "waves_per_scene")).is_equal(1)
+	assert_float(config.get_float("waves", "alien_speed")).is_equal(1.0)
+	assert_float(config.get_float("waves", "time_limit_seconds")).is_equal(60.0)
+	assert_float(config.get_float("difficulty", "easy_scale")).is_equal(0.8)
+	assert_float(config.get_float("difficulty", "hard_scale")).is_equal(1.2)
 	assert_float(config.get_float("timing", "staff_hold_seconds")).is_equal(5.0)
 	assert_float(config.default_of("display", "contrast")).is_equal(1.12)
 

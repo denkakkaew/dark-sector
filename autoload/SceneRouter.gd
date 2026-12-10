@@ -38,10 +38,14 @@ var _run_finished: bool = false
 
 func show_title() -> void:
 	Leaderboard.forget_last_run()
+	# Back on the title with a run still going: it was left (EXIT, the
+	# briefing's ✕). A finished run was already logged by finish_run.
+	SessionLog.end_run("exited")
 	_go_to(TITLE)
 
 
 func show_sign_in() -> void:
+	SessionLog.begin_run()
 	_go_to(SIGN_IN)
 
 
@@ -52,6 +56,9 @@ func start_campaign() -> void:
 	GameState.reset_campaign()
 	Leaderboard.forget_last_run()
 	_run_finished = false
+	# Play Again from the board starts a fresh run; the last one was logged.
+	SessionLog.end_run("exited")
+	SessionLog.begin_run()
 	show_briefing()
 
 
@@ -95,6 +102,9 @@ func finish_run(won: bool) -> void:
 	ranking_only = false
 	Leaderboard.record_run(won)
 	_go_to(RESULTS)
+	# The board is part of the visit: the run's line is written when the visitor
+	# leaves it, so its time is in there too (see show_title/start_campaign).
+	SessionLog.set_outcome("won" if won else "lost")
 
 
 ## The board on its own, from the title. Nothing is recorded and nothing is
@@ -131,6 +141,7 @@ func _go_to(scene_path: String) -> void:
 	# menu loop runs unbroken across briefing → quiz → cleared → briefing and
 	# only cross-fades on the way into and out of a battle.
 	Audio.play_music(Audio.bed_for_scene(scene_path))
+	SessionLog.enter(scene_path)
 	# Deferred because callers are typically button handlers or signal callbacks,
 	# and changing scene from inside one frees the node that is mid-emit.
 	get_tree().call_deferred("change_scene_to_file", scene_path)

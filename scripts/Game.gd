@@ -70,8 +70,14 @@ var _alive: int = 0
 ## One entry per spawn, true where an ore carrier flies instead of a scout.
 ## Read back-to-front, because `_to_spawn` counts down.
 var _spawn_plan: Array = []
-## This wave's size, for the HUD's "enemies left" (ticket 29).
+## This scene's size, for the HUD's "enemies left" (ticket 29).
 var _wave_total: int = 0
+## The scene's waves (ticket 41): how many ships each sends, which one is
+## flying, how many of it are still to spawn, and the break before the next.
+var _wave_sizes: Array[int] = [1]
+var _wave_index: int = 0
+var _wave_to_spawn: int = 0
+var _break_left: float = 0.0
 ## True while a NUKE is going off, so its kills don't count toward the combo.
 var _nuking: bool = false
 ## The SHIELD's bubble over the base (ticket 25), shown while it is up.
@@ -106,17 +112,26 @@ func _ready() -> void:
 	GameState.start_scene(GameState.scene_index)
 
 func _load_wave(scene_index: int) -> void:
-	var wave := CampaignData.wave(scene_index)
-	_spawn_interval = wave["interval"]
-	_alien_speed = wave["speed"]
-	_mode_weights = wave["mode_weights"]
-	_to_spawn = wave["count"]
-	_spawn_plan = CampaignData.spawn_plan(scene_index)
+	# The battle as configured (tickets 40-42): the scene's table with the staff
+	# settings and the visitor's difficulty applied, read once here so nothing
+	# changes under a player mid-battle.
+	var plan := CampaignData.battle_plan(scene_index, GameState.difficulty_scale())
+	_spawn_interval = plan["interval"]
+	_alien_speed = plan["speed"]
+	_mode_weights = plan["mode_weights"]
+	_to_spawn = plan["count"]
+	_spawn_plan = CampaignData.spawn_plan_for(plan["count"], plan["ore_carriers"])
 	_wave_total = _to_spawn
+	_wave_sizes = plan["waves"]
+	_wave_index = 0
+	_wave_to_spawn = _wave_sizes[0]
+	_break_left = 0.0
 	_alive = 0
 	_report_wave()
 	# First alien flies in on the beat, not the instant the scene opens.
 	_spawn_timer = _spawn_interval
+	if _wave_sizes.size() > 1:
+		GameState.wave_started.emit(1, _wave_sizes.size())
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Aiming and firing are the same gesture on a touchscreen (ticket 35): you
@@ -197,14 +212,43 @@ func _process(delta: float) -> void:
 	# flight are frozen with the rest of the tree by the outcome card.
 	if not GameState.scene_running or _to_spawn <= 0:
 		return
+	# Between waves: a breather, then the next one (ticket 41).
+	if _break_left > 0.0:
+		_break_left -= delta
+		if _break_left <= 0.0:
+			_start_next_wave()
+		return
+	if _wave_to_spawn <= 0:
+		return
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
 		_spawn_timer = _spawn_interval
-		# Which spawn of the wave this is, read off the front of the plan while
+		# Which spawn of the scene this is, read off the front of the plan while
 		# `_to_spawn` counts down from the back.
 		var slot := _spawn_plan.size() - _to_spawn
 		_to_spawn -= 1
+		_wave_to_spawn -= 1
 		_spawn_alien(slot < _spawn_plan.size() and _spawn_plan[slot])
+
+
+## The wave flying now (1-based) and how many the scene has.
+func current_wave() -> int:
+	return _wave_index + 1
+
+
+func wave_count() -> int:
+	return _wave_sizes.size()
+
+
+func is_between_waves() -> bool:
+	return _break_left > 0.0
+
+
+func _start_next_wave() -> void:
+	_break_left = 0.0
+	_wave_index += 1
+	_wave_to_spawn = _wave_sizes[_wave_index]
+	_spawn_timer = _spawn_interval
 
 ## Knock the camera, 0–1. Repeated knocks add rather than restart, so three
 ## kills in a second build instead of each one cutting the last one short.
@@ -420,6 +464,10 @@ func _resolve_alien() -> void:
 	_report_wave()
 	if _to_spawn <= 0 and _alive <= 0:
 		GameState.complete_scene()
+	elif _wave_to_spawn <= 0 and _alive <= 0 and _break_left <= 0.0 and _wave_index + 1 < _wave_sizes.size():
+		# The wave is spent and cleared: a breather and the next one's banner.
+		_break_left = Config.get_float("waves", "wave_break_seconds")
+		GameState.wave_started.emit(_wave_index + 2, _wave_sizes.size())
 
 
 ## Aliens of this wave not yet shot down or through: still to come plus in the air.

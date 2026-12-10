@@ -363,6 +363,26 @@ mouse_filter = 2
 theme_override_constants/separation = 6
 alignment = 2
 
+; "คลื่นที่ 2/3" (ticket 41): a scene's next wave, shown in the breather
+; before it, then gone. Only for scenes split into more than one wave.
+[node name="WaveBanner" type="Label" parent="."]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 132.0
+offset_right = 260.0
+offset_bottom = 196.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 46
+theme_override_colors/font_color = Color(1, 0.86, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 10
+text = "คลื่นที่ 2/3"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="Popups" type="Control" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0

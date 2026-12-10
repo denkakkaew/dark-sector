@@ -241,3 +241,62 @@ func test_scene_lookups_clamp_instead_of_crashing() -> void:
 	assert_str(CampaignData.scene_name(0)).is_equal("ISS")
 	assert_str(CampaignData.scene_name(-3)).is_equal("ISS")
 	assert_str(CampaignData.scene_name(99)).is_equal("โลก")
+
+
+# ---- The battle plan (tickets 40-42) ------------------------------------------------
+
+func after_test() -> void:
+	Config.reset_to_defaults()
+
+
+func test_by_default_the_battle_is_the_authored_wave() -> void:
+	for index in range(1, CampaignData.count() + 1):
+		var table := CampaignData.wave(index)
+		var plan := CampaignData.battle_plan(index)
+		assert_int(plan["count"]).is_equal(table["count"])
+		assert_float(plan["interval"]).is_equal_approx(table["interval"], 0.0001)
+		assert_float(plan["speed"]).is_equal_approx(table["speed"], 0.0001)
+		assert_float(plan["time_limit"]).is_equal(table["time_limit"])
+		assert_array(plan["waves"]).is_equal([table["count"]])
+		assert_int(plan["ore_carriers"]).is_equal(table["ore_carriers"])
+
+
+func test_the_staff_multipliers_apply_to_every_scene() -> void:
+	Config.set_value("waves", "alien_count", 0.5)
+	Config.set_value("waves", "spawn_interval", 1.5)
+	Config.set_value("waves", "alien_speed", 1.2)
+	Config.set_value("waves", "time_limit_seconds", 40.0)
+	var table := CampaignData.wave(3)
+	var plan := CampaignData.battle_plan(3)
+	assert_int(plan["count"]).is_equal(roundi(table["count"] * 0.5))
+	assert_float(plan["interval"]).is_equal_approx(table["interval"] * 1.5, 0.0001)
+	assert_float(plan["speed"]).is_equal_approx(table["speed"] * 1.2, 0.0001)
+	assert_float(plan["time_limit"]).is_equal(40.0)
+	# Mars still sends carriers, in proportion.
+	assert_int(plan["ore_carriers"]).is_greater(0)
+	# And the scenes still rise in difficulty.
+	assert_float(CampaignData.battle_plan(4)["speed"]).is_greater(CampaignData.battle_plan(1)["speed"])
+
+
+func test_difficulty_scales_speed_and_pace() -> void:
+	var medium := CampaignData.battle_plan(2, 1.0)
+	var easy := CampaignData.battle_plan(2, Config.get_float("difficulty", "easy_scale"))
+	var hard := CampaignData.battle_plan(2, Config.get_float("difficulty", "hard_scale"))
+	assert_float(easy["speed"]).is_less(medium["speed"])
+	assert_float(easy["interval"]).is_greater(medium["interval"])
+	assert_float(hard["speed"]).is_greater(medium["speed"])
+	assert_float(hard["interval"]).is_less(medium["interval"])
+	assert_int(hard["count"]).is_equal(medium["count"])
+
+
+func test_waves_split_the_count_evenly_and_never_empty() -> void:
+	for count in [1, 7, 12, 26]:
+		for waves in range(1, 6):
+			var sizes := CampaignData.wave_sizes(count, waves)
+			var total := 0
+			for size in sizes:
+				assert_int(size).is_greater(0)
+				total += size
+			assert_int(total).is_equal(count)
+			assert_int(sizes.max() - sizes.min()).is_less_equal(1)
+	assert_array(CampaignData.wave_sizes(10, 3)).is_equal([4, 3, 3])

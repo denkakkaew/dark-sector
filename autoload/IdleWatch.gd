@@ -92,6 +92,8 @@ func _reset() -> void:
 	GameState.player_name = ""
 	GameState.difficulty = GameState.Difficulty.MEDIUM
 	Audio.reset_to_defaults()
+	# An abandoned visit is still a visit: logged as idle (ticket 40).
+	SessionLog.end_run("idle")
 	# Config's display section is deliberately left alone: it is the venue's
 	# tuning (ticket 13), set by staff, not a visitor's choice.
 	SceneRouter.show_title()

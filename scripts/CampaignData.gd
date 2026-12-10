@@ -462,6 +462,43 @@ static func wave(index: int) -> Dictionary:
 	return scene(index)["wave"]
 
 
+## The battle a scene actually fights (tickets 40-42): its authored `wave` table
+## with Config's `waves` settings and the difficulty's scale applied.
+##   count      — aliens in the scene, at least one per wave
+##   interval   — seconds between aliens (faster on HARD)
+##   speed      — how fast they fly (faster on HARD)
+##   time_limit — the scene's clock
+##   waves      — how many ships each wave sends, summing to `count`
+##   ore_carriers, mode_weights — as authored (carriers scaled with the count)
+## Read once at the start of a scene, so a staff change applies from the next.
+static func battle_plan(index: int, difficulty_scale: float = 1.0) -> Dictionary:
+	var table := wave(index)
+	var waves := Config.get_int("waves", "waves_per_scene")
+	var count := maxi(waves, roundi(float(table["count"]) * Config.get_float("waves", "alien_count")))
+	var carriers: int = table["ore_carriers"]
+	if carriers > 0:
+		carriers = maxi(1, roundi(float(carriers) * count / float(table["count"])))
+	return {
+		"count": count,
+		"interval": float(table["interval"]) * Config.get_float("waves", "spawn_interval") / difficulty_scale,
+		"speed": float(table["speed"]) * Config.get_float("waves", "alien_speed") * difficulty_scale,
+		"time_limit": Config.get_float("waves", "time_limit_seconds"),
+		"waves": wave_sizes(count, waves),
+		"ore_carriers": carriers,
+		"mode_weights": table["mode_weights"],
+	}
+
+
+## `count` ships split into `waves` as evenly as possible, the bigger waves
+## first: 10 in 3 is [4, 3, 3]. Never an empty wave.
+static func wave_sizes(count: int, waves: int) -> Array[int]:
+	var n := clampi(waves, 1, maxi(1, count))
+	var sizes: Array[int] = []
+	for i in n:
+		sizes.append(count / n + (1 if i < count % n else 0))
+	return sizes
+
+
 ## Display name for the HUD's scene indicator ("ISS", "ดวงจันทร์", …).
 static func scene_name(index: int) -> String:
 	return scene(index)["name"]
@@ -523,13 +560,18 @@ static func quiz(index: int, variant: int) -> Dictionary:
 ## bunching into a convoy, and never in the opening spawns.
 static func spawn_plan(index: int) -> Array:
 	var table := wave(index)
-	var count: int = table["count"]
+	return spawn_plan_for(table["count"], table["ore_carriers"])
+
+
+## Where the ore carriers fall in a battle of `count` ships: one per band after
+## the lead-in, so they are spread over the scene however long it is.
+static func spawn_plan_for(count: int, ore_carriers: int) -> Array:
 	var plan: Array = []
 	plan.resize(count)
 	plan.fill(false)
 
 	var first := mini(ORE_CARRIER_LEAD_IN, count)
-	var carriers: int = clampi(table["ore_carriers"], 0, count - first)
+	var carriers: int = clampi(ore_carriers, 0, count - first)
 	if carriers <= 0:
 		return plan
 

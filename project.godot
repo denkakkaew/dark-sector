@@ -42,6 +42,9 @@ Audio="*res://autoload/Audio.gd"
 ; Takes an abandoned kiosk back to the attract screen. Last, because resetting
 ; means driving GameState and SceneRouter both.
 IdleWatch="*res://autoload/IdleWatch.gd"
+; How long visitors really play (ticket 40): one CSV line per run in
+; user://sessions.csv. Last: it is told about every screen change by SceneRouter.
+SessionLog="*res://autoload/SessionLog.gd"
 
 [display]
 
