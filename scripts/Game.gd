@@ -45,8 +45,15 @@ const FAN_Y: float = 1.0
 
 var _reticle_screen_pos: Vector2
 var _spawn_timer: float = 0.0
-## A finger (or the left mouse button) is down: fire for as long as it is.
+## The real (left) mouse button is down: fire for as long as it is. Desktop
+## testing only; touches are `_fingers`.
 var _pointer_held: bool = false
+## Every finger on the play area (tickets 35-37), touch index -> position, in the
+## order they went down. The newest one aims; any of them down fires. A finger
+## that went down on a HUD button never gets here: the button takes it.
+var _fingers: Dictionary = {}
+## The mouse has been used, so the crosshair shows on its hover too.
+var _mouse_seen: bool = false
 ## Current shake strength, 0–1, decaying to nothing.
 var _shake: float = 0.0
 ## The camera's authored transform — where it goes back to between shakes.
@@ -85,8 +92,12 @@ func _ready() -> void:
 	_build_shield_bubble()
 	# Both ways a scene ends pause the tree behind a card, which would strand the
 	# camera wherever the last shake left it.
-	GameState.game_over.connect(_settle_camera)
-	GameState.scene_cleared.connect(func(_i: int, _t: bool) -> void: _settle_camera())
+	GameState.game_over.connect(func() -> void:
+		_settle_camera()
+		release_all())
+	GameState.scene_cleared.connect(func(_i: int, _t: bool) -> void:
+		_settle_camera()
+		release_all())
 	# The scene index is carried by GameState, so a reload after "continue" comes
 	# up as the next scene. Phase 7 has SceneRouter load this scene; until then
 	# starting it here is what sets the HUD, the wave and the timer going.
@@ -108,28 +119,78 @@ func _load_wave(scene_index: int) -> void:
 	_spawn_timer = _spawn_interval
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Aiming and firing are the same gesture on a touchscreen: you put your
-	# finger where you want to shoot. Until Phase 9 the only way to fire was the
-	# spacebar — there is no FIRE button any more — so the kiosk this is built
-	# for could aim but not shoot at all.
-	if event is InputEventMouseMotion:
-		_reticle_screen_pos = event.position
+	# Aiming and firing are the same gesture on a touchscreen (ticket 35): you
+	# put your finger where you want to shoot, and holding keeps firing. Each
+	# finger is followed by its own index (ticket 37): the newest one aims, and
+	# lifting it hands the aim back to a finger still down rather than jumping.
+	if event is InputEventScreenTouch:
+		if event.pressed and not event.canceled:
+			_fingers.erase(event.index)
+			_fingers[event.index] = _on_canvas(event.position)
+		else:
+			# A lift, or the OS cancelling the touch: either way it is gone.
+			_fingers.erase(event.index)
 	elif event is InputEventScreenDrag:
-		_reticle_screen_pos = event.position
-	elif event is InputEventScreenTouch:
-		_reticle_screen_pos = event.position
-		_pointer_held = event.pressed
+		if _fingers.has(event.index):
+			_fingers[event.index] = _on_canvas(event.position)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_F3 and OS.is_debug_build():
+		# Debug builds: show or hide every ship's hit box (ticket 39).
+		AlienShip.debug_hitboxes = not AlienShip.debug_hitboxes
+		get_tree().call_group("aliens", "_refresh_hitbox_view")
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		# The mouse events Godot makes up from finger 0 (emulate_mouse_from_touch,
+		# which the menus' Buttons need): the touch itself was handled above.
+		return
+	elif event is InputEventMouseMotion:
+		_mouse_seen = true
+		_reticle_screen_pos = _on_canvas(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_reticle_screen_pos = event.position
+		_mouse_seen = true
+		_reticle_screen_pos = _on_canvas(event.position)
 		_pointer_held = event.pressed
+	if not _fingers.is_empty():
+		_reticle_screen_pos = _fingers[_fingers.keys()[-1]]
+
+
+## Inside the game's 1152x648 canvas: a touch on the letterbox bars aims at the
+## nearest edge, never off into nothing.
+func _on_canvas(at: Vector2) -> Vector2:
+	return at.clamp(Vector2.ZERO, get_viewport().get_visible_rect().size)
+
+
+## The finger aiming now (its touch index), or -1 when none is down.
+func aim_finger() -> int:
+	return -1 if _fingers.is_empty() else _fingers.keys()[-1]
+
+
+## Whether the turret should be firing: any finger on the play area, the mouse
+## button, or Space.
+func is_firing() -> bool:
+	return not _fingers.is_empty() or _pointer_held or Input.is_action_pressed("fire")
+
+
+## Every finger and the mouse button let go: the pause, the end of a scene and
+## the window losing focus, so nothing is ever left firing on its own.
+func release_all() -> void:
+	_fingers.clear()
+	_pointer_held = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		release_all()
 
 func _process(delta: float) -> void:
 	_update_aim()
 	_reticle.reticle_pos = _reticle_screen_pos
+	# The crosshair only while something is aiming (ticket 36): a finger down,
+	# or the mouse in use at a desk. Between shots the field is clear.
+	_reticle.visible = not _fingers.is_empty() or _mouse_seen
+	_reticle.firing = is_firing()
 	# Held rather than tapped: a wave is twenty-odd ships and asking an 8-year-old
 	# to tap once per shot turns the game into a tapping contest. `try_fire()`
 	# enforces the cooldown, so holding down is a rate limit, not a cheat.
-	if _pointer_held or Input.is_action_pressed("fire"):
+	if is_firing():
 		_turret.try_fire()
 	_apply_shake(delta)
 	# Once the scene is over the field stops filling up; the aliens already in
@@ -185,6 +246,8 @@ func _update_aim() -> void:
 	var ray_dir := _camera.project_ray_normal(_reticle_screen_pos)
 	var aim_point := ray_origin + ray_dir * AIM_DISTANCE
 	_turret.aim_at(aim_point)
+	# The assist measures from the player's eye along this ray (ticket 39).
+	_turret.set_aim_ray(ray_origin, ray_dir)
 
 func _pick_flight_mode() -> AlienShip.FlightMode:
 	"""Roll a flight mode against the scene's weights.
@@ -435,4 +498,4 @@ func _build_shield_bubble() -> void:
 ## forgotten: lifting it while paused was never seen, so firing would stick.
 func _on_paused_changed(_paused: bool) -> void:
 	_settle_camera()
-	_pointer_held = false
+	release_all()

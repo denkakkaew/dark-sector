@@ -26,7 +26,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var scene_index := int(args[0]) if args.size() > 0 else 1
 	var out := args[1] if args.size() > 1 else "res://shot.png"
-	var lineup := args.size() > 2 and (args[2] == "lineup" or args[2] == "strafe" or args[2] == "explode")
+	var lineup := args.size() > 2 and (args[2] == "lineup" or args[2] == "strafe" or args[2] == "explode" or args[2] == "touch")
 	var strafe := args.size() > 2 and args[2] == "strafe"
 
 	if OS.has_environment("SHOOT_CFG"):
@@ -96,6 +96,38 @@ func _ready() -> void:
 					ship.scale = Vector3.ONE * CampaignData.ORE_CARRIER["size"]
 				game.add_child(ship)
 				ship.global_position = Vector3((i - 1.5) * row[2] * 2.0, row[1], row[0])
+	if args.size() > 2 and args[2] == "touch":
+		# Tickets 35-39: the lineup with a finger down on the middle ship (the
+		# crosshair round it), then with every hit box drawn (debug), then with
+		# the finger lifted (no crosshair). Saves _down, _hitbox and _up.
+		var camera: Camera3D = game.get_node("Camera3D")
+		var target: Node3D = get_tree().get_nodes_in_group("aliens")[1]
+		var at := camera.unproject_position(target.global_position)
+		var down := InputEventScreenTouch.new()
+		down.index = 0
+		down.position = at
+		down.pressed = true
+		game._unhandled_input(down)
+		for i in 4:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_down.png")))
+		AlienShipScript.debug_hitboxes = true
+		get_tree().call_group("aliens", "_refresh_hitbox_view")
+		for i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_hitbox.png")))
+		var up := InputEventScreenTouch.new()
+		up.index = 0
+		up.position = at
+		up.pressed = false
+		game._unhandled_input(up)
+		AlienShipScript.debug_hitboxes = false
+		get_tree().call_group("aliens", "_refresh_hitbox_view")
+		for i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(out.replace(".png", "_up.png")))
+		get_tree().quit()
+		return
 	if args.size() > 2 and args[2] == "hud":
 		# The battle HUD in the reference's moment: a wave in flight, combo x12,
 		# 18/25 left, a SHIELD running, BOOST spent, NUKE half-held; then the

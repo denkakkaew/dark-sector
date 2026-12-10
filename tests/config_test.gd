@@ -140,6 +140,9 @@ func test_the_display_defaults_are_the_bright_venue_preset() -> void:
 	assert_float(config.get_float("display", "hud_backing")).is_equal(0.7)
 	assert_float(config.get_float("display", "alien_glow")).is_equal(0.0)
 	assert_float(config.get_float("aliens", "scale")).is_equal(1.0)
+	assert_float(config.get_float("aliens", "hitbox_scale")).is_equal(1.25)
+	assert_float(config.get_float("aliens", "aim_assist_degrees")).is_equal(8.0)
+	assert_int(config.get_int("testing", "show_hitboxes")).is_equal(0)
 	assert_float(config.get_float("timing", "staff_hold_seconds")).is_equal(5.0)
 	assert_float(config.default_of("display", "contrast")).is_equal(1.12)
 

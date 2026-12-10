@@ -236,6 +236,8 @@ func _apply_rim() -> void:
 func _on_config_changed(section: String, key: String) -> void:
 	if section == "display" and key == "alien_rim":
 		_apply_rim()
+	elif section == "aliens" and key == "hitbox_scale":
+		_apply_hitbox_scale()
 	elif section == "display" and key == "alien_glow":
 		refresh_glow()
 		_dress_glow()
@@ -255,6 +257,65 @@ func _fit_collision_to(hull_scene: PackedScene, hull: Node3D) -> void:
 		box.size = _hull_bounds(hull).size
 		_hull_boxes[hull_scene] = box
 	$CollisionShape3D.shape = _hull_boxes[hull_scene]
+	_apply_hitbox_scale()
+
+
+## Ticket 39: what a laser can hit is a little bigger than the ship, for small
+## fingers — Config's aliens.hitbox_scale on the collision *node*. The shape
+## itself stays the hull's exact bounds, so the ship's spacing (`core_radius`)
+## and its clearance over rock, which read the shape, are unchanged.
+func _apply_hitbox_scale() -> void:
+	$CollisionShape3D.scale = Vector3.ONE * Config.get_float("aliens", "hitbox_scale")
+	_refresh_hitbox_view()
+
+
+## Debug builds only: draw every ship's real hit box (Config testing.show_hitboxes,
+## or F3 in the battle). A release build never shows it, whatever the file says.
+static var debug_hitboxes: bool = false
+
+
+static func hitbox_view_allowed(configured: int, is_debug: bool) -> bool:
+	if configured != 0 and not is_debug:
+		push_warning("Config: testing.show_hitboxes only works in debug builds; ignored")
+		return false
+	return configured != 0
+
+
+static func showing_hitboxes() -> bool:
+	return OS.is_debug_build() and (debug_hitboxes or hitbox_view_allowed(Config.get_int("testing", "show_hitboxes"), true))
+
+
+func _refresh_hitbox_view() -> void:
+	var shape := $CollisionShape3D as CollisionShape3D
+	var view := shape.get_node_or_null("HitboxView")
+	if not showing_hitboxes():
+		if view != null:
+			view.queue_free()
+		return
+	if view != null:
+		view.free()
+	var half := (shape.shape as BoxShape3D).size * 0.5
+	var lines := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(0.3, 1.0, 0.4)
+	material.no_depth_test = true
+	lines.surface_begin(Mesh.PRIMITIVE_LINES, material)
+	for a in 8:
+		for b in 8:
+			# The 12 edges: corners that differ in exactly one axis.
+			if b > a and [1, 2, 4].has(a ^ b):
+				for corner in [a, b]:
+					lines.surface_add_vertex(Vector3(
+						half.x if corner & 1 else -half.x,
+						half.y if corner & 2 else -half.y,
+						half.z if corner & 4 else -half.z))
+	lines.surface_end()
+	var mesh := MeshInstance3D.new()
+	mesh.name = "HitboxView"
+	mesh.mesh = lines
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shape.add_child(mesh)
 
 
 func _hull_bounds(hull: Node3D) -> AABB:

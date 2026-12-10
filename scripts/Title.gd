@@ -37,6 +37,8 @@ const SIGNED_IN_TEXT := "🧑‍🚀 %s · เปลี่ยนชื่อ"
 var calibration_target: Callable = SceneRouter.show_display_calibration
 ## Seconds the version stamp has been held, or -1 while it isn't.
 var _hold_time: float = -1.0
+## The finger holding it, or -1.
+var _hold_finger: int = -1
 
 ## Guards the handoff: the router's scene change is deferred, so a button can be
 ## pressed again in the frames before this screen actually goes away.
@@ -80,20 +82,27 @@ func press_version() -> void:
 ## It lifts, or slides off: the hold starts again from nothing next time.
 func release_version() -> void:
 	_hold_time = -1.0
+	_hold_finger = -1
 
 
 func _on_version_input(event: InputEvent) -> void:
-	var pressed: Variant = null
+	# One finger (or the mouse) holds it; Godot's made-up mouse events from that
+	# same touch are ignored, and another finger can't end the hold (ticket 37).
 	if event is InputEventScreenTouch:
-		pressed = event.pressed
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		pressed = event.pressed
-	if pressed == null:
+		if event.pressed and not event.canceled:
+			if _hold_finger < 0:
+				_hold_finger = event.index
+				press_version()
+		elif event.index == _hold_finger:
+			_hold_finger = -1
+			release_version()
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	if pressed:
-		press_version()
-	else:
-		release_version()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			press_version()
+		else:
+			release_version()
 
 
 ## Where START goes. Its own function so the choice can be tested without

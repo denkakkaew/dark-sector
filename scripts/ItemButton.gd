@@ -33,12 +33,21 @@ var active_fraction: float = 0.0
 
 var _held: bool = false
 var _held_for: float = 0.0
+## Who is holding it (ticket 37): a touch index, MOUSE, or NOBODY. Only that
+## finger lifting, cancelling or sliding off ends the hold, so a second finger
+## elsewhere on the screen can't cancel a NUKE being held.
+const NOBODY := -1
+const MOUSE := -2
+var _holder: int = NOBODY
 
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(DISC + 16.0, DISC + 34.0)
-	mouse_exited.connect(_cancel_hold)
+	# The real mouse sliding off; a finger sliding off is a ScreenDrag below.
+	mouse_exited.connect(func() -> void:
+		if _holder == MOUSE:
+			_cancel_hold())
 
 
 func usable() -> bool:
@@ -73,6 +82,7 @@ func release() -> void:
 func _cancel_hold() -> void:
 	_held = false
 	_held_for = 0.0
+	_holder = NOBODY
 	queue_redraw()
 
 
@@ -87,18 +97,30 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	var down: Variant = null
 	if event is InputEventScreenTouch:
-		down = event.pressed
+		accept_event()
+		if event.pressed and not event.canceled:
+			if _holder == NOBODY:
+				press()
+				if _held:
+					_holder = event.index
+		elif event.index == _holder:
+			release()
+	elif event is InputEventScreenDrag:
+		if event.index == _holder and not Rect2(Vector2.ZERO, size).has_point(event.position):
+			_cancel_hold()
+	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+		# The mouse click Godot makes up from finger 0: the touch above was the
+		# press, so this would be a second one (a double SHIELD tap).
+		accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		down = event.pressed
-	if down == null:
-		return
-	accept_event()
-	if down:
-		press()
-	else:
-		release()
+		accept_event()
+		if event.pressed:
+			press()
+			if _held:
+				_holder = MOUSE
+		elif _holder == MOUSE:
+			release()
 
 
 func refresh() -> void:

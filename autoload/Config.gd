@@ -101,6 +101,14 @@ const DEFAULTS := {
 			"default": 1.0, "min": 1.0, "max": 2.0,
 			"doc": "How much bigger than its model every alien ship flies (hit box, explosion and clearance follow). 1 = the models' own size (the default; 1.6 makes them easy to spot on a big screen).",
 		},
+		"hitbox_scale": {
+			"default": 1.25, "min": 1.0, "max": 1.6,
+			"doc": "How much bigger than the ship a laser can hit (ticket 39), for little fingers. 1 = exactly the ship. Only the hit box grows: the ship's look and spacing do not.",
+		},
+		"aim_assist_degrees": {
+			"default": 8.0, "min": 0.0, "max": 35.0,
+			"doc": "A shot this close (in degrees) to a ship, seen from the player's eye, snaps onto it; further off, it flies where the finger is. 0 = no help.",
+		},
 	},
 	# Non-audio feedback (ticket 34): what a child sees when the hall is too loud
 	# to hear the game.
@@ -169,6 +177,10 @@ const DEFAULTS := {
 		"quiz_seed": {
 			"default": 0, "min": 1, "max": 2147483647, "off": true,
 			"doc": "Seed for the quiz draw, so a dev session replays the same questions. Debug builds only; 0 = random.",
+		},
+		"show_hitboxes": {
+			"default": 0, "min": 0, "max": 1,
+			"doc": "1 draws every alien's hit box as a wireframe (ticket 39). Debug builds only; F3 toggles it there too.",
 		},
 	},
 }

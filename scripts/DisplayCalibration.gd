@@ -21,7 +21,7 @@ extends Control
 ## A key added to Config.DEFAULTS shows here once it is listed below.
 const SECTIONS := {
 	"display": ["brightness", "contrast", "saturation", "shadow_lift", "alien_rim", "alien_glow", "hud_backing"],
-	"aliens": ["scale"],
+	"aliens": ["scale", "hitbox_scale", "aim_assist_degrees"],
 	"items": [
 		"shield_charges", "boost_charges", "nuke_charges",
 		"shield_seconds", "boost_seconds", "boost_fire_rate", "nuke_hold_seconds",
@@ -50,6 +50,8 @@ const NAMES := {
 	"alien_glow": "ยานเรืองแสงในตัว",
 	"hud_backing": "แถบเข้มหลังแถบบน",
 	"scale": "ขนาดยานต่างดาว",
+	"hitbox_scale": "พื้นที่ยิงโดน (เท่า)",
+	"aim_assist_degrees": "ช่วยเล็ง (องศา)",
 	"briefing_min_read_seconds": "บรีฟ: อ่านอย่างน้อย",
 	"briefing_countdown_seconds": "บรีฟ: นับถอยหลัง",
 	"briefing_auto_advance_seconds": "บรีฟ: ไปต่อเอง",
@@ -76,6 +78,7 @@ const HINTS := {
 	"shadow_lift": "น้อย = เงาสว่างขึ้น",
 	"scale": "ใหญ่ = ยิงง่ายขึ้น",
 	"shake": "0 = ไม่สั่น",
+	"aim_assist_degrees": "0 = ไม่ช่วย",
 }
 const OFF_TEXT := "ปิด"
 ## Steps in the grey ramp (0 = black, last = white).

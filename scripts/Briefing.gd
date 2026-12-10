@@ -416,7 +416,8 @@ func _revealed_nodes() -> Array[CanvasItem]:
 func _is_tap(event: InputEvent) -> bool:
 	return (
 		(event is InputEventScreenTouch and event.pressed)
-		or (event is InputEventMouseButton and event.pressed)
+		# Not Godot's made-up mouse click from the same touch: one tap, once.
+		or (event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION)
 		or event.is_action_pressed("ui_accept")
 		or event.is_action_pressed("fire")
 	)

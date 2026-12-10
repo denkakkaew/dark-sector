@@ -149,6 +149,29 @@ When adding features, keep these three subsystems (sign-in, timer, ranking) as d
 - Stay within GL-Compatibility renderer features — prefer `CPUParticles3D` over `GPUParticles3D`, avoid Forward+/Mobile-only effects.
 - **The turret, alien fleet and ISS deck are regenerated models** (3D-generator downloads, not the old Tripo/.blend sources), exported by `blender/export_rebuild.py` — **read this before the older bullets below, which describe the pipeline that made the previous versions.** The raw downloads live in `temp/` (gitignored, Godot-ignored via `temp/.gdignore`, left out of both export presets); only the exported `.glb`s under `assets/` ship, so the export cannot be re-run on a fresh checkout. Every generator model arrives **normalised to 1.0 unit on its longest side**, so real size is part of the export (`SPECS` in that script: `size`, `yaw`, or a hand-set `euler_deg` + `scale`), and glass domes are dropped by the generator. Run it headless — `"<blender>/blender.exe" --background --factory-startup --python blender/export_rebuild.py [-- name ...]` — and never via the Blender MCP with `read_factory_settings`, which unloads the MCP add-on. `blender/scene_rebuild_prompts.md` holds every image prompt and the object list for the rebuild of all four scenes.
 - The generated models are **not axis-aligned**: a ship's nose can sit 30–55° off the model's own axes, and bounds will not tell you. When a hull looks wrong in flight, don't re-derive it — `blender/make_fleet_adjust.py` builds `temp/alien_fleet_adjust.blend` (the exported ships beside a flight arrow, the turret and a ruler), a person turns/scales each ship by hand, and `blender/read_fleet_adjust.py` prints the result for `SPECS`. That is how the gunship and heavy cruiser got their `euler_deg`/`scale`.
+- **Touch input (tickets 35–39):**
+  - **Aiming and firing (35):** a finger down aims exactly where it is and fires; holding keeps firing on the turret's cooldown.
+  - **Fingers (37):** `Game._fingers` tracks each touch by index, in touch order.
+    - The **newest finger aims**; lifting it hands the aim back to a finger still down.
+    - Firing runs while any finger is on the play area (`is_firing()`).
+    - A finger on a HUD button is taken by the button and never aims.
+  - **Releases:** a cancel (`event.canceled`) counts as a lift. `release_all()` clears every finger on pause/resume, on the scene ending and on focus loss, so nothing sticks.
+  - **The letterbox:** positions are clamped to the canvas, so a touch on the bars aims at the nearest edge.
+  - **Emulated mouse events:** Godot invents a mouse event for finger 0 (`emulate_mouse_from_touch`, left on because the menus' Buttons need it). Those events (`device == InputEvent.DEVICE_ID_EMULATION`) are ignored wherever a touch is already handled, so one touch is one press:
+    - the battle;
+    - `ItemButton`, where a hold belongs to its touch index and only that finger's lift, cancel or slide-off ends it;
+    - the title's version hold;
+    - the briefing's tap.
+  - **Crosshair (36, `Reticle.gd`):** drawn exactly at the aim point with no smoothing, as a 26 px ring wider than a fingertip with a dark edge for glare. It shows only while a finger is down or the mouse is in use.
+  - **Hitting (39):**
+    - **Hit boxes:** `Config aliens.hitbox_scale` (1.25) scales the ship's `CollisionShape3D` *node*. The exact shape keeps feeding spacing and rock clearance.
+    - **Aim assist:** `Turret._apply_aim_assist()` snaps only to a ship within `aliens.aim_assist_degrees` (8°) of the camera ray through the finger (`set_aim_ray`).
+    - **Measured:** imprecise child-like aim shot down as many ships as under the old 35° assist, while shots clearly beside a ship no longer count.
+    - **Debug view:** `AlienShip.debug_hitboxes`, F3 in debug builds, or `testing.show_hitboxes` draws each hit box as green lines. A release build never shows it (`hitbox_view_allowed`).
+  - **Gestures (38):**
+    - **Web:** the web preset's `html/head_include` blocks zoom, scroll, overscroll, the long-press menu and selection, so every web export carries it. `docs/` itself is only refreshed when the web build is re-exported.
+    - **Windows:** the kiosk's own settings (edge swipes, multi-finger gestures, press-and-hold, the touch keyboard) are a checklist in `KIOSK_SETUP.md`.
+  - **Tests:** `tests/touch_input_test.gd`. `Shoot.gd`'s `touch` mode shoots finger-down, the hit boxes, and finger-up.
 - **Battle HUD and mechanics (tickets 25–34, 43–44),** after `planning/4. Gameplay — the core screen (HUD).png`:
   - **Layout:**
     - **Top row:** the scene panel top-left, the energy meter top-centre, then the score panel and a square pause button top-right, with the clock card under the pause button.
