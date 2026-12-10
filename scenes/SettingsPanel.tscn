@@ -9,6 +9,8 @@
 ; The title's SETTINGS: a pop-up over the attract screen, not a screen of its
 ; own, so the backdrop keeps moving behind it and closing it is instant.
 [node name="SettingsPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme = ExtResource("2")
