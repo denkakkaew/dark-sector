@@ -1,0 +1,153 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/LeaderboardAdmin.gd" id="1"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/page_prev.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/page_next.svg" id="4"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_card"]
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0.06, 0.09, 0.18, 0.97)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.35, 0.68, 1, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+; Staff only (ticket 52): review the ranking board and delete a row. Reached
+; from the staff screen's data tab; LeaderboardAdmin.gd fills the rows.
+[node name="LeaderboardAdmin" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.03, 0.05, 0.12, 1)
+
+[node name="Heading" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 8.0
+offset_right = 760.0
+offset_bottom = 46.0
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 0.84, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 4
+text = "จัดการกระดานคะแนน"
+
+[node name="Count" type="Label" parent="."]
+offset_left = 760.0
+offset_top = 14.0
+offset_right = 1128.0
+offset_bottom = 44.0
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.8, 0.87, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "0 แถว"
+horizontal_alignment = 2
+
+[node name="Subheading" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 44.0
+offset_right = 1128.0
+offset_bottom = 66.0
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.8, 0.87, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "สำหรับเจ้าหน้าที่ · แตะแถวที่ต้องการ แล้วกด ลบแถวนี้ สองครั้ง · กระดานจะถูกสำรองไว้ก่อนลบทุกครั้ง"
+
+[node name="Card" type="PanelContainer" parent="."]
+offset_left = 24.0
+offset_top = 74.0
+offset_right = 1128.0
+offset_bottom = 520.0
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="List" type="VBoxContainer" parent="Card"]
+theme_override_constants/separation = 5
+
+[node name="Empty" type="Label" parent="Card/List"]
+visible = false
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.8, 0.87, 1, 1)
+text = "ยังไม่มีคะแนนบนกระดาน"
+horizontal_alignment = 1
+
+[node name="Pager" type="HBoxContainer" parent="."]
+offset_left = 24.0
+offset_top = 528.0
+offset_right = 600.0
+offset_bottom = 570.0
+theme_override_constants/separation = 12
+
+[node name="PrevButton" type="Button" parent="Pager"]
+custom_minimum_size = Vector2(72, 42)
+focus_mode = 0
+theme_type_variation = &"MenuPill"
+icon = ExtResource("3")
+icon_alignment = 1
+expand_icon = true
+
+[node name="PageLabel" type="Label" parent="Pager"]
+custom_minimum_size = Vector2(130, 0)
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.86, 0.91, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+text = "หน้า 1/1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NextButton" type="Button" parent="Pager"]
+custom_minimum_size = Vector2(72, 42)
+focus_mode = 0
+theme_type_variation = &"MenuPill"
+icon = ExtResource("4")
+icon_alignment = 1
+expand_icon = true
+
+[node name="Result" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 576.0
+offset_right = 600.0
+offset_bottom = 640.0
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.86, 0.91, 1, 1)
+theme_override_colors/font_outline_color = Color(0.02, 0.03, 0.08, 1)
+theme_override_constants/outline_size = 3
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+offset_left = 612.0
+offset_top = 576.0
+offset_right = 1128.0
+offset_bottom = 636.0
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="DeleteButton" type="Button" parent="Buttons"]
+custom_minimum_size = Vector2(200, 56)
+focus_mode = 0
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 22
+text = "ลบแถวนี้"
+
+[node name="BackButton" type="Button" parent="Buttons"]
+custom_minimum_size = Vector2(160, 56)
+focus_mode = 0
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 22
+text = "ย้อนกลับ"

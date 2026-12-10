@@ -29,6 +29,9 @@ extends Node
 
 ## Dated backups kept in `backup_dir`; older ones are deleted.
 const MAX_BACKUPS: int = 30
+## Staff changes to the board (ticket 52), one CSV line each, newest last.
+const AUDIT_HEADER := "time,action,name,score,scene_reached,row_date,rows_after"
+const MAX_AUDIT_LINES: int = 2000
 const FORMAT: int = 2
 ## Longest name accepted. Kiosk names are call-signs, and the board has a fixed
 ## column for them — SignIn enforces the same number on the field itself.
@@ -45,6 +48,10 @@ var entries: Array[Dictionary] = []
 var file_path: String = "user://leaderboard.json"
 ## Where dated backups go. A variable for the same reason as `file_path`.
 var backup_dir: String = "user://backups"
+## The staff audit log. A variable for the same reason.
+var audit_path: String = "user://leaderboard_audit.csv"
+## The backup the last staff change made first ("" = none).
+var last_backup_path: String = ""
 ## Local time as "YYYY-MM-DDTHH:MM:SS". Tests swap it to step through days.
 var clock: Callable = func() -> String: return Time.get_datetime_string_from_system(false, false)
 
@@ -93,6 +100,10 @@ func record_run(won: bool) -> int:
 ## -1 when the board was already full of better scores and it didn't make it.
 func record(fields: Dictionary) -> int:
 	var entry := _sanitised(fields)
+	# The sign-in screen refuses rude names; this catches one that got here
+	# another way (a list that grew since, a launch straight into a battle).
+	if not NameFilter.is_allowed(entry["name"]):
+		entry["name"] = ANONYMOUS
 	# Measured before the insert, or the run would always be its own best.
 	last_run_personal_best = entry["score"] > best_score_for(entry["name"])
 
@@ -230,10 +241,54 @@ func board_text() -> String:
 
 ## Empties the board, after keeping a backup of it.
 func clear() -> void:
-	backup_now()
+	last_backup_path = backup_now()
+	var rows := entries.size()
 	entries = []
 	forget_last_run()
 	save_board()
+	audit("clear", {"name": "%d rows" % rows}, 0)
+
+
+## Staff delete one row (ticket 52). `expected` must be the very row at
+## `index` (`is_same`), so a board that changed under the staff screen never
+## loses the wrong score. The board is backed up first and the delete is
+## written to the audit log. Returns false when the row didn't match.
+func remove_entry(index: int, expected: Dictionary) -> bool:
+	if index < 0 or index >= entries.size() or not is_same(entries[index], expected):
+		return false
+	last_backup_path = backup_now()
+	var row: Dictionary = entries[index]
+	entries.remove_at(index)
+	if is_same(last_run, row):
+		forget_last_run()
+	save_board()
+	audit("delete", row, entries.size())
+	return true
+
+
+## Append one staff change to the audit log (through SafeFile, capped).
+func audit(action: String, row: Dictionary, rows_after: int) -> void:
+	var fields := [clock.call(), action, String(row.get("name", "")), str(row.get("score", "")),
+			str(row.get("scene_reached", "")), String(row.get("date", "")), str(rows_after)]
+	var line := ",".join(fields.map(_csv_field))
+	var lines: PackedStringArray = []
+	if FileAccess.file_exists(audit_path):
+		for one in FileAccess.get_file_as_string(audit_path).split("\n", false):
+			if one != AUDIT_HEADER and not one.strip_edges().is_empty():
+				lines.append(one)
+	lines.append(line)
+	if lines.size() > MAX_AUDIT_LINES:
+		lines = lines.slice(lines.size() - MAX_AUDIT_LINES)
+	if SafeFile.write_text(audit_path, AUDIT_HEADER + "\n" + "\n".join(lines) + "\n") != OK:
+		storage_problem = "บันทึกประวัติการแก้ไขไม่ได้: %s" % SafeFile.reason_text()
+		storage_changed.emit()
+
+
+static func _csv_field(value: Variant) -> String:
+	var text := str(value)
+	if text.contains(",") or text.contains("\"") or text.contains("\n"):
+		return "\"" + text.replace("\"", "\"\"") + "\""
+	return text
 
 
 ## Copy the board as it is on disk into a new dated backup. Returns the file
@@ -259,11 +314,12 @@ func restore_latest_backup() -> String:
 		var board: Variant = _read_board(candidate)
 		if board == null:
 			continue
-		backup_now()
+		last_backup_path = backup_now()
 		entries = board
 		_trim()
 		forget_last_run()
 		save_board()
+		audit("restore", {"name": candidate.get_file()}, entries.size())
 		return candidate
 	return ""
 

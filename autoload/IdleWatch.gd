@@ -17,6 +17,9 @@ extends Node
 ## the tiny scale of a finger resting on the glass. Hence the warning below,
 ## rather than a shorter timeout.
 
+## The shipped default of `[timing] idle_seconds`, which staff can change on the
+## staff screen (ticket 50); the live value is `idle_seconds()`.
+##
 ## Seconds of no input at all before the kiosk resets itself. Long, because the
 ## briefing is a screen kids are *supposed* to sit still in front of and reading
 ## it is not idling.
@@ -27,7 +30,7 @@ extends Node
 ## reading, and the tap that leaves it is input, which restarts the clock.
 const IDLE_SECONDS: float = 90.0
 ## How long the "still there?" card is up before the reset. Counted inside
-## IDLE_SECONDS, not added to it.
+## IDLE_SECONDS, not added to it. The default of `[timing] idle_warning_seconds`.
 const WARNING_SECONDS: float = 12.0
 
 ## Emitted when the kiosk has taken itself back to the title. Nothing listens
@@ -35,6 +38,13 @@ const WARNING_SECONDS: float = 12.0
 signal reset_to_title
 
 var _idle_time: float = 0.0
+## True once the title's quiet reset has run this idle spell; the next input
+## re-arms it.
+var _title_reset_done: bool = false
+## Is the title showing? Tests swap it so `_process()` can run without a scene.
+var title_check: Callable = Callable()
+## Where a reset goes. Tests swap it so nothing changes scene.
+var reset_target: Callable = Callable()
 var _layer: CanvasLayer
 var _card: PanelContainer
 var _message: Label
@@ -52,25 +62,67 @@ func _input(_event: InputEvent) -> void:
 	# Purely an observer: the event is never marked handled, so gameplay,
 	# buttons and the sign-in keyboard all see it exactly as before.
 	_idle_time = 0.0
+	_title_reset_done = false
 	if _layer.visible:
 		_layer.hide()
 
 
 func _process(delta: float) -> void:
-	# The title *is* where being idle is the correct state. Counting there would
-	# mean reloading the attract screen on top of itself every 90 seconds.
-	if _on_title():
-		_idle_time = 0.0
+	# The title *is* where being idle is the correct state: no warning and no
+	# reload. But a visitor can leave things on it (the settings pop-up open,
+	# the sound muted, Hard chosen, their name signed in), so after the same
+	# idle time it puts those back quietly, once per idle spell.
+	if _is_title():
 		if _layer.visible:
 			_layer.hide()
+		if not _title_reset_done:
+			_idle_time += delta
+			if _idle_time >= idle_seconds():
+				_quiet_title_reset()
 		return
 
 	_idle_time += delta
-	var remaining := IDLE_SECONDS - _idle_time
+	var remaining := idle_seconds() - _idle_time
 	if remaining <= 0.0:
 		_reset()
-	elif remaining <= WARNING_SECONDS:
+	elif remaining <= warning_seconds():
 		_show_warning(remaining)
+
+
+## Seconds of no input before a reset: staff's `[timing] idle_seconds`.
+func idle_seconds() -> float:
+	return Config.get_float("timing", "idle_seconds")
+
+
+## The countdown's length, kept a second short of the whole idle time.
+func warning_seconds() -> float:
+	return minf(Config.get_float("timing", "idle_warning_seconds"), idle_seconds() - 1.0)
+
+
+## Seconds of idle so far, for tests.
+func idle_time() -> float:
+	return _idle_time
+
+
+func is_warning_shown() -> bool:
+	return _layer.visible
+
+
+func _is_title() -> bool:
+	return title_check.call() if title_check.is_valid() else _on_title()
+
+
+## The title's reset: the visitor's choices and name go, the screen stays.
+## Not a session (nothing was played) and no card (nobody is there to read it).
+func _quiet_title_reset() -> void:
+	_title_reset_done = true
+	_idle_time = 0.0
+	GameState.player_name = ""
+	GameState.difficulty = GameState.Difficulty.MEDIUM
+	Audio.reset_to_defaults()
+	var current := get_tree().current_scene
+	if current != null and current.has_method("on_idle_reset"):
+		current.on_idle_reset()
 
 
 func _on_title() -> bool:
@@ -96,7 +148,10 @@ func _reset() -> void:
 	SessionLog.end_run("idle")
 	# Config's display section is deliberately left alone: it is the venue's
 	# tuning (ticket 13), set by staff, not a visitor's choice.
-	SceneRouter.show_title()
+	if reset_target.is_valid():
+		reset_target.call()
+	else:
+		SceneRouter.show_title()
 	reset_to_title.emit()
 
 

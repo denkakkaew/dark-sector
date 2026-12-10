@@ -41,6 +41,7 @@ func _make_board() -> Node:
 	var board: Node = auto_free(LeaderboardScript.new())
 	board.file_path = TEST_PATH
 	board.backup_dir = BACKUP_DIR
+	board.audit_path = TEST_DIR + "/audit.csv"
 	board.clock = func() -> String: return _now[0]
 	return board
 
@@ -400,3 +401,68 @@ func test_record_run_takes_the_finished_run_off_game_state() -> void:
 	GameState.quiz_correct_count = restore[3]
 	GameState.quiz_total_count = restore[4]
 	GameState.elapsed_time = restore[5]
+
+
+# ---- Staff deletes (ticket 52) ------------------------------------------------
+
+func test_remove_entry_deletes_only_that_row_after_a_backup_and_logs_it() -> void:
+	var board := _make_board()
+	for i in 5:
+		board.record(_run("P%d" % i, 1000 * (i + 1)))
+	var others: Array = []
+	for row in board.entries:
+		others.append(row.duplicate())
+	_now[0] = "2026-12-10T12:00:00"
+	var target: Dictionary = board.entries[2]
+	assert_bool(board.remove_entry(2, target)).is_true()
+	others.remove_at(2)
+	assert_array(board.entries).is_equal(others)
+	assert_str(board.last_backup_path.get_file()).is_equal("leaderboard-2026-12-10-120000.json")
+	# The backup holds the board before the delete.
+	assert_str(FileAccess.get_file_as_string(board.last_backup_path)).contains('"P2"')
+	var reloaded := _make_board()
+	reloaded.load_board()
+	assert_array(_names(reloaded)).is_equal(["P4", "P3", "P1", "P0"])
+	var audit := FileAccess.get_file_as_string(TEST_DIR + "/audit.csv").split("\n", false)
+	assert_str(audit[0]).is_equal(board.AUDIT_HEADER)
+	assert_str(audit[1]).is_equal("2026-12-10T12:00:00,delete,P2,3000,4,,4")
+
+
+func test_a_stale_row_is_never_deleted() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))
+	board.record(_run("ARIA", 9850))
+	var aria: Dictionary = board.entries[1]
+	# The board moved on under the staff screen: index 1 is now someone else.
+	board.record(_run("LUNA", 11000))
+	assert_bool(board.remove_entry(1, aria)).is_false()
+	assert_bool(board.remove_entry(9, aria)).is_false()
+	assert_bool(board.remove_entry(1, aria.duplicate())).is_false()
+	assert_int(board.entries.size()).is_equal(3)
+	assert_bool(FileAccess.file_exists(TEST_DIR + "/audit.csv")).is_false()
+
+
+func test_deleting_the_last_run_forgets_it() -> void:
+	var board := _make_board()
+	board.record(_run("ARIA", 9850))
+	assert_bool(board.remove_entry(0, board.entries[0])).is_true()
+	assert_bool(board.last_run.is_empty()).is_true()
+
+
+func test_a_rude_name_reaching_the_board_is_stored_anonymous() -> void:
+	var board := _make_board()
+	board.record(_run("ไอ้ควย", 500))
+	assert_str(board.entries[0]["name"]).is_equal(board.ANONYMOUS)
+
+
+func test_restore_and_clear_are_audited_and_names_with_commas_are_quoted() -> void:
+	var board := _make_board()
+	board.record(_run("A,B", 100))
+	board.remove_entry(0, board.entries[0])
+	_now[0] = "2026-12-10T13:00:00"
+	board.restore_latest_backup()
+	board.clear()
+	var audit := FileAccess.get_file_as_string(TEST_DIR + "/audit.csv").split("\n", false)
+	assert_str(audit[1]).contains('delete,"A,B",100')
+	assert_str(audit[2]).contains(",restore,leaderboard-")
+	assert_str(audit[3]).contains(",clear,1 rows")

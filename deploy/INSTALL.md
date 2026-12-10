@@ -63,6 +63,8 @@ This swaps the previous version back in. Running it again returns to the newer o
 | `leaderboard.corrupt-<date>-<time>.json` | Only if a damaged board was found at start-up. The game set it aside instead of overwriting it, and loaded the newest good copy. |
 | `game.cfg` (and `.bak`) | Staff settings saved on the staff screen. |
 | `sessions.csv` (and `.bak`) | One line per visitor run: time per screen, outcome, quiz score, difficulty. No names. The last 500 runs are kept. Opens in Excel. |
+| `leaderboard_audit.csv` (and `.bak`) | One line for every score deleted on the staff screen, every restore and every clear: time, action, name, score, scene reached, the row's date, rows left. It holds player names, because that is what a delete acts on. The last 2,000 lines are kept. Opens in Excel. |
+| `blocked_names.txt` | Only if staff made it: extra words the name filter refuses, on top of the list built into the game. See below. |
 | `logs\` | The engine's log files, for troubleshooting. |
 
 Every file is written safely: the new version goes to a temporary file, is read back and checked, and only then replaces the old one. A power cut or a full disk leaves the previous file whole.
@@ -78,6 +80,32 @@ Every file is written safely: the new version goes to a temporary file, is read 
   - **กู้คืนสำรองล่าสุด** (restore the latest backup). It needs two taps, and the board being replaced is backed up first, so restoring again undoes it.
 - **The warning mark:** a small ⚠ appears next to the version number on the title screen when scores or the session log can't be saved (for example, the disk is full), or when the board had to be recovered at start-up. Visitors can keep playing: scores stay in memory and are saved at the next successful save. Open the data tab to see what happened. After a recovery, press **รับทราบ** (acknowledged) to clear the mark.
 - **Restoring by hand** (if the staff screen can't be reached): close the game, copy a file from `backups\` over `leaderboard.json`, and start the game again.
+
+## Removing a score
+1. Open the staff screen (hold the version number for 5 seconds), go to the data tab and press **จัดการกระดาน** (manage the board). Unsaved changes on the staff screen are put back when you leave it, as with BACK.
+2. The board shows ten scores a page; ◄ ► turn the pages. Tap the score to remove: it turns gold.
+3. Press **ลบแถวนี้** (delete this row). It turns red and asks to confirm; press it again within 4 seconds. Any other tap, or waiting, cancels.
+4. The line at the bottom says what was removed and the name of the backup made just before. Every other score is left exactly as it was; the ones below move up a place.
+
+To undo a removal, restore that backup: the data tab's **กู้คืนสำรองล่าสุด**, or copy the file by hand as above. Every removal is written to `leaderboard_audit.csv`.
+
+## Names the game refuses
+The sign-in screen refuses rude names. The child sees only "ชื่อนี้ใช้ไม่ได้ ลองตั้งชื่ออื่นนะ" (this name can't be used, try another one), keeps what they typed, and can change it. A refused name is never stored or logged anywhere.
+- **The list:** built into the game, in three sections. `[anywhere]` words are refused anywhere inside a name. `[whole]` words are refused only as the whole name or one word of it, so short words don't block ordinary names ("ass" doesn't block "Cassie"). `[allow]` words are never refused.
+- **What it sees through:** upper case, spaces and punctuation between letters, digits used as letters (`sh1t`), stretched letters (`fuuuck`) and Thai tone marks.
+- **Adding words at the kiosk** (no new version needed): create `blocked_names.txt` in the data folder above, in UTF-8 (Notepad: Save as, Encoding UTF-8), for example:
+  ```
+  # words added at the kiosk
+  [anywhere]
+  someword
+  [whole]
+  shortword
+  ```
+  Then restart the game. Lines starting with `#` are notes.
+- **The built-in list is a draft** for the client to review; changes to it ship with the next version.
+
+## When nobody is playing
+After 90 seconds with no touch the game asks "ยังอยู่ไหม?" (still there?) for 12 seconds, then goes back to the title. That clears the player's name and the run and puts the sound and difficulty back to normal. On the title itself the same wait quietly signs the last player out, closes the settings pop-up and puts the sound and difficulty back, so the next child never starts as the last one. Staff can set both times on the staff screen's time tab ("เวลา"): 30–300 seconds, and a 5–30 second warning.
 
 ## Offline acceptance check (ticket 45)
 Do this once on the kiosk itself, after installing:

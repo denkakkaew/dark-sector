@@ -129,6 +129,7 @@ const BACK_TO_ENGLISH_LABEL := "ABC"
 @onready var _keys: VBoxContainer = $Layout/Column/Frame/Inset/Box/Keyboard/Keys
 @onready var _controls: HBoxContainer = $Layout/Column/Frame/Inset/Box/Keyboard/Controls
 @onready var _back_button: Button = $BackButton
+@onready var _prompt: Label = $Layout/Column/Frame/Inset/Box/Prompt
 
 var mode: Mode = Mode.THAI
 var shift: Shift = Shift.OFF
@@ -150,6 +151,17 @@ var _backspace_key: Button
 var _clear_armed_at: float = -1.0
 
 var _leaving: bool = false
+
+## A refused name (ticket 51): the prompt asks for another one, neutrally, for
+## REFUSED_SECONDS or until the name is edited. Nothing about it is stored.
+const REFUSED_TEXT := "ชื่อนี้ใช้ไม่ได้ ลองตั้งชื่ออื่นนะ"
+const REFUSED_COLOR := Color(1.0, 0.78, 0.35)
+const REFUSED_SECONDS := 4.0
+var _prompt_text: String = ""
+var _prompt_color: Color
+var _refused_left: float = 0.0
+## Where PLAY goes with an accepted name. A test swaps it to stay on screen.
+var launch_target: Callable = SceneRouter.start_campaign
 
 
 func _ready() -> void:
@@ -482,6 +494,8 @@ func _on_name_changed(_text: String) -> void:
 ## this screen is that the score has an owner. ⌫ and CLEAR go dim with nothing
 ## to delete, and CLEAR shows whether it is armed.
 func _refresh_editing() -> void:
+	if is_name_refused():
+		_restore_prompt()
 	var empty := _name_field.text.is_empty()
 	_play_button.disabled = _name_field.text.strip_edges().is_empty()
 	if empty:
@@ -499,9 +513,41 @@ func _play() -> void:
 	var name := _name_field.text.strip_edges()
 	if name.is_empty() or _leaving:
 		return
+	if not NameFilter.is_allowed(name):
+		_refuse_name()
+		return
 	_leaving = true
 	GameState.player_name = name
-	SceneRouter.start_campaign()
+	launch_target.call()
+
+
+## The name is kept in the field so it can be edited; the prompt says, kindly,
+## to choose another. Never the reason, never logged.
+func _refuse_name() -> void:
+	if _prompt_text.is_empty():
+		_prompt_text = _prompt.text
+		_prompt_color = _prompt.get_theme_color("font_color")
+	_prompt.text = REFUSED_TEXT
+	_prompt.add_theme_color_override("font_color", REFUSED_COLOR)
+	_refused_left = REFUSED_SECONDS
+
+
+func _process(delta: float) -> void:
+	if _refused_left > 0.0:
+		_refused_left -= delta
+		if _refused_left <= 0.0:
+			_restore_prompt()
+
+
+func is_name_refused() -> bool:
+	return _refused_left > 0.0
+
+
+func _restore_prompt() -> void:
+	_refused_left = 0.0
+	if not _prompt_text.is_empty():
+		_prompt.text = _prompt_text
+		_prompt.add_theme_color_override("font_color", _prompt_color)
 
 
 func _on_back_pressed() -> void:

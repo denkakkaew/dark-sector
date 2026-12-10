@@ -133,6 +133,14 @@ func start_target() -> StartTarget:
 	return StartTarget.CAMPAIGN
 
 
+## IdleWatch's quiet reset on an unattended title (ticket 50): it has already
+## cleared the name and put the volume and difficulty back; the screen closes
+## the settings pop-up and stops showing the last visitor's name.
+func on_idle_reset() -> void:
+	_settings.close()
+	_refresh_sign_in()
+
+
 func _refresh_sign_in() -> void:
 	var player := GameState.player_name.strip_edges()
 	_sign_in_button.text = SIGN_IN_TEXT if player.is_empty() else SIGNED_IN_TEXT % player

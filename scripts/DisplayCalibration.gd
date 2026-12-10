@@ -38,7 +38,7 @@ const SECTIONS := {
 	"timing": [
 		"briefing_min_read_seconds", "briefing_countdown_seconds", "briefing_auto_advance_seconds",
 		"quiz_min_read_seconds", "quiz_countdown_seconds", "quiz_auto_advance_seconds",
-		"staff_hold_seconds",
+		"staff_hold_seconds", "idle_seconds", "idle_warning_seconds",
 	],
 	"leaderboard": ["max_entries"],
 }
@@ -68,6 +68,8 @@ const NAMES := {
 	"quiz_countdown_seconds": "คำถาม: นับถอยหลัง",
 	"quiz_auto_advance_seconds": "คำถาม: ไปต่อเอง",
 	"staff_hold_seconds": "กดค้างเปิดหน้านี้",
+	"idle_seconds": "ไม่มีคนแตะ กลับหน้าแรก",
+	"idle_warning_seconds": "เตือนก่อนกลับ",
 	"shield_charges": "โล่ ต่อด่าน",
 	"boost_charges": "ยิงรัว ต่อด่าน",
 	"nuke_charges": "ระเบิดใหญ่ ต่อด่าน",
@@ -112,6 +114,8 @@ const PROBLEM_COLOR := Color(1.0, 0.45, 0.4)
 var save_path: String = Config.OVERRIDE_PATH
 ## Where BACK goes; a test swaps it so nothing changes scene.
 var exit_target: Callable = SceneRouter.show_title
+## Where "manage board" goes (ticket 52); a test swaps it too.
+var manage_target: Callable = SceneRouter.show_leaderboard_admin
 
 ## The values to put back on leaving without saving.
 var _snapshot := {}
@@ -119,6 +123,8 @@ var _sliders := {}
 var _value_labels := {}
 var _leaving := false
 ## The tab showing.
+## Tabs with more settings than this lay their rows out tighter.
+const COMPACT_AFTER := 8
 var section := "display"
 var _tab_buttons := {}
 ## The data tab's status lines and buttons, built once, shown on that tab only.
@@ -129,6 +135,7 @@ var _data_result: Label
 var _backup_button: Button
 var _restore_button: Button
 var _acknowledge_button: Button
+var _manage_button: Button
 ## Seconds left for RESTORE's second tap, or 0 while it isn't armed.
 var _restore_armed: float = 0.0
 
@@ -144,6 +151,10 @@ var _restore_armed: float = 0.0
 
 
 func _ready() -> void:
+	# Back from the board admin screen: open on the tab it was reached from.
+	if SECTIONS.has(SceneRouter.calibration_tab):
+		section = SceneRouter.calibration_tab
+	SceneRouter.calibration_tab = ""
 	_snapshot = current_values()
 	_build_ramp()
 	_build_tabs()
@@ -268,12 +279,15 @@ func _build_tabs() -> void:
 		tab.pressed.connect(show_section.bind(name))
 		_tabs.add_child(tab)
 		_tab_buttons[name] = tab
-		# The pill's own side padding (18) is for big menu buttons; nine tabs fit
-		# two rows only with less.
+		# The pill's own padding is for big menu buttons; nine tabs fit two rows
+		# only with less at the sides, and the nine-setting timing tab clears the
+		# buttons only with less above and below.
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
 			var style: StyleBox = tab.get_theme_stylebox(state).duplicate()
 			style.content_margin_left = 6.0
 			style.content_margin_right = 6.0
+			style.content_margin_top = 2.0
+			style.content_margin_bottom = 2.0
 			tab.add_theme_stylebox_override(state, style)
 
 
@@ -307,19 +321,22 @@ func _build_rows() -> void:
 		child.queue_free()
 	_sliders.clear()
 	_value_labels.clear()
+	# A tab with more rows than COMPACT_AFTER sets them a little tighter, so
+	# the longest (timing, nine settings) still clears the buttons.
+	var compact: bool = SECTIONS[section].size() > COMPACT_AFTER
 	for key in SECTIONS[section]:
 		var spec: Dictionary = Config.DEFAULTS[section][key]
 		var words := VBoxContainer.new()
-		words.add_theme_constant_override("separation", -2)
+		words.add_theme_constant_override("separation", -4 if compact else -2)
 		words.custom_minimum_size = Vector2(190, 0)
 		var name_label := Label.new()
 		name_label.text = NAMES[key]
-		name_label.add_theme_font_size_override("font_size", 17)
+		name_label.add_theme_font_size_override("font_size", 15 if compact else 17)
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(name_label)
 		var key_label := Label.new()
 		key_label.text = key if not HINTS.has(key) else "%s · %s" % [key, HINTS[key]]
-		key_label.add_theme_font_size_override("font_size", 12)
+		key_label.add_theme_font_size_override("font_size", 11 if compact else 12)
 		key_label.add_theme_color_override("font_color", Color(0.7, 0.76, 0.88))
 		# The long timing keys would widen the column past the panel.
 		key_label.clip_text = true
@@ -367,6 +384,8 @@ func _build_data_box() -> void:
 	row.add_child(_backup_button)
 	_restore_button = _data_button("RestoreButton", "กู้คืนสำรองล่าสุด", press_restore)
 	row.add_child(_restore_button)
+	_manage_button = _data_button("ManageButton", "จัดการกระดาน", manage_board)
+	row.add_child(_manage_button)
 	_acknowledge_button = _data_button("AcknowledgeButton", "รับทราบ", acknowledge)
 	row.add_child(_acknowledge_button)
 	_data_box.add_child(row)
@@ -449,6 +468,15 @@ func press_restore() -> void:
 	var from := Leaderboard.restore_latest_backup()
 	_data_result.text = ("กู้คืนจาก %s แล้ว · กดกู้คืนอีกครั้งเพื่อย้อนกลับ" % from.get_file()) if not from.is_empty() else "ไม่มีสำรองที่อ่านได้"
 	_refresh_data()
+
+
+## Off to the board admin screen. Unsaved slider changes are put back on the
+## way out, as BACK does (`_exit_tree`).
+func manage_board() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	manage_target.call()
 
 
 func is_restore_armed() -> bool:

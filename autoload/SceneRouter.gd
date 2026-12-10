@@ -19,6 +19,13 @@ const RESULTS := "res://scenes/Results.tscn"
 const SPACE_FACTS := "res://scenes/SpaceFacts.tscn"
 ## Staff only (ticket 13): reached by holding the title's version stamp.
 const DISPLAY_CALIBRATION := "res://scenes/DisplayCalibration.tscn"
+## Staff only (ticket 52): review and delete board rows. Reached from the
+## staff screen's data tab, never from a visitor screen.
+const LEADERBOARD_ADMIN := "res://scenes/LeaderboardAdmin.tscn"
+
+## The tab the staff screen opens on next ("" = its first). Set by the board
+## admin screen's BACK, so staff land back on the data tab; read once.
+var calibration_tab: String = ""
 
 ## True when Results was opened from the title rather than at the end of a run.
 ## The same screen serves both — a board is a board — but there is no run to
@@ -124,8 +131,13 @@ func show_space_facts(start_index: int = 1) -> void:
 
 ## The staff screen that tunes Config's display section at the kiosk. Not on any
 ## button: the title opens it after a long hold on its version stamp.
-func show_display_calibration() -> void:
+func show_display_calibration(tab: String = "") -> void:
+	calibration_tab = tab
 	_go_to(DISPLAY_CALIBRATION)
+
+
+func show_leaderboard_admin() -> void:
+	_go_to(LEADERBOARD_ADMIN)
 
 
 func _go_to(scene_path: String) -> void:

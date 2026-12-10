@@ -215,6 +215,7 @@ var _now := ["2026-12-10T09:00:00"]
 func _use_test_board() -> void:
 	_board_state = {
 		"file_path": Leaderboard.file_path, "backup_dir": Leaderboard.backup_dir,
+		"audit_path": Leaderboard.audit_path,
 		"clock": Leaderboard.clock, "entries": Leaderboard.entries.duplicate(),
 		"last_saved_at": Leaderboard.last_saved_at,
 	}
@@ -222,6 +223,7 @@ func _use_test_board() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BOARD_DIR))
 	Leaderboard.file_path = BOARD_DIR + "/leaderboard.json"
 	Leaderboard.backup_dir = BOARD_DIR + "/backups"
+	Leaderboard.audit_path = BOARD_DIR + "/audit.csv"
 	Leaderboard.clock = func() -> String: return _now[0]
 	Leaderboard.entries = []
 	_now[0] = "2026-12-10T09:00:00"
@@ -321,3 +323,18 @@ func test_the_version_stamp_reads_the_project_version() -> void:
 	var title := _title()
 	assert_str(title.get_node("Version").text).is_equal("v" + str(ProjectSettings.get_setting("application/config/version")))
 	assert_str(str(ProjectSettings.get_setting("application/config/version"))).is_not_empty()
+
+
+func test_the_data_tab_opens_board_management_and_comes_back_to_it() -> void:
+	var screen := _screen()
+	var opened := []
+	screen.manage_target = func() -> void: opened.append(true)
+	screen.show_section("leaderboard")
+	assert_bool(screen.get_node("Controls/Box/Data/Actions/ManageButton").visible).is_true()
+	screen.manage_board()
+	assert_array(opened).has_size(1)
+	# Back from it, the staff screen opens on the data tab.
+	SceneRouter.calibration_tab = "leaderboard"
+	var again := _screen()
+	assert_str(again.section).is_equal("leaderboard")
+	assert_str(SceneRouter.calibration_tab).is_empty()

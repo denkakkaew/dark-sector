@@ -60,6 +60,15 @@ const DEFAULTS := {
 			"default": 5.0, "min": 3.0, "max": 15.0,
 			"doc": "Seconds staff hold the title's version stamp to open the display calibration screen.",
 		},
+		# The unattended-kiosk reset (ticket 50).
+		"idle_seconds": {
+			"default": 90.0, "min": 30.0, "max": 300.0,
+			"doc": "Seconds with no touch before the kiosk goes back to the title, clearing the visitor's name and choices. On the title it quietly resets the settings and the name instead.",
+		},
+		"idle_warning_seconds": {
+			"default": 12.0, "min": 5.0, "max": 30.0,
+			"doc": "How long the 'still there?' countdown shows before that reset, counted inside idle_seconds.",
+		},
 	},
 	# Venue readability (ticket 13): a grade over the whole picture plus the
 	# targeted fixes. Tuned on site from the calibration screen, never by a
