@@ -1,11 +1,14 @@
 # gdUnit4 tests for the kiosk lockdown, the staff exit and the venue volume
-# (tickets 55, 56, 58).
+# (tickets 55, 56, 58), and the freeze heartbeat and recovery note (ticket 61).
 #
 # The Kiosk autoload's hooks are swapped for each test, so nothing touches the
 # real window, the mouse or quits the test run.
 extends GdUnitTestSuite
 
 const FLAG := "user://test_staff_exit.flag"
+const BEAT := "user://test_heartbeat"
+const RECOVERED := "user://test_recovered.txt"
+const LAUNCHER_LOG := "user://test_launcher.log"
 
 var _hooks := {}
 var _modes: Array = []
@@ -16,7 +19,8 @@ var _release := [true]
 
 
 func before_test() -> void:
-	for key in ["flag_path", "is_release", "get_window_mode", "set_window_mode", "set_mouse_mode", "quit_target"]:
+	for key in ["flag_path", "is_release", "get_window_mode", "set_window_mode", "set_mouse_mode", "quit_target",
+			"heartbeat_path", "recovered_path", "launcher_log_path"]:
 		_hooks[key] = Kiosk.get(key)
 	_modes.clear()
 	_mouse.clear()
@@ -24,6 +28,9 @@ func before_test() -> void:
 	_window_mode[0] = DisplayServer.WINDOW_MODE_WINDOWED
 	_release[0] = true
 	Kiosk.flag_path = FLAG
+	Kiosk.heartbeat_path = BEAT
+	Kiosk.recovered_path = RECOVERED
+	Kiosk.launcher_log_path = LAUNCHER_LOG
 	Kiosk.is_release = func() -> bool: return _release[0]
 	Kiosk.get_window_mode = func() -> int: return _window_mode[0]
 	Kiosk.set_window_mode = func(mode: int) -> void: _modes.append(mode)
@@ -37,7 +44,8 @@ func after_test() -> void:
 		Kiosk.set(key, _hooks[key])
 	Kiosk.last_problem = ""
 	SafeFile.space_left_override = Callable()
-	for path in [FLAG, FLAG + SafeFile.BACKUP_SUFFIX, FLAG + SafeFile.TEMP_SUFFIX]:
+	Kiosk.last_recovery = {}
+	for path in [FLAG, FLAG + SafeFile.BACKUP_SUFFIX, FLAG + SafeFile.TEMP_SUFFIX, BEAT, RECOVERED, LAUNCHER_LOG]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	Audio.reset_to_defaults()
@@ -146,3 +154,98 @@ func test_the_launcher_and_the_game_agree_on_the_flag() -> void:
 			if text.unicode_at(i) > 127:
 				fail("%s has a non-ASCII character at %d" % [path, i])
 				break
+
+
+# ---- Ticket 61: heartbeat, recovery note, simulated failures -----------------
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func test_a_release_build_writes_a_heartbeat_naming_the_screen() -> void:
+	assert_bool(Kiosk.beat()).is_true()
+	var text := FileAccess.get_file_as_string(BEAT)
+	assert_str(text).contains("time=")
+	assert_str(text).contains("scene=")
+	assert_str(text).contains("mission=")
+	# Every HEARTBEAT_SECONDS from _process, which runs while paused too.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(BEAT))
+	Kiosk._process(Kiosk.HEARTBEAT_SECONDS + 0.1)
+	assert_bool(FileAccess.file_exists(BEAT)).is_true()
+	assert_int(Kiosk.process_mode).is_equal(Node.PROCESS_MODE_ALWAYS)
+	# A developer's build writes none.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(BEAT))
+	_release[0] = false
+	assert_bool(Kiosk.beat()).is_false()
+	assert_bool(FileAccess.file_exists(BEAT)).is_false()
+
+
+func test_the_launchers_note_is_read_shown_and_acknowledged() -> void:
+	var TitleScript := load("res://scripts/Title.gd")
+	Kiosk.read_recovery()
+	assert_bool(Kiosk.has_recovery()).is_false()
+	assert_bool(TitleScript.needs_attention()).is_false()
+	_write(RECOVERED, "time=2026-12-10 14:02:11\ncause=frozen\ncode=frozen\nseconds=31\nscene=Game\nmission=3\n")
+	Kiosk.read_recovery()
+	assert_bool(Kiosk.has_recovery()).is_true()
+	assert_bool(TitleScript.needs_attention()).is_true()
+	var text := Kiosk.recovery_text()
+	assert_str(text).contains("14:02:11")
+	assert_str(text).contains("ค้าง")
+	assert_str(text).contains("31")
+	assert_str(text).contains("Game ภารกิจที่ 3")
+	Kiosk.acknowledge_recovery()
+	assert_bool(Kiosk.has_recovery()).is_false()
+	assert_bool(FileAccess.file_exists(RECOVERED)).is_false()
+	assert_bool(TitleScript.needs_attention()).is_false()
+
+
+func test_each_cause_reads_as_its_own_reason() -> void:
+	Kiosk.last_recovery = {"cause": "exit", "code": "-1073741819", "time": "t"}
+	assert_str(Kiosk.recovery_text()).contains("ปิดตัวเอง (รหัส -1073741819)")
+	Kiosk.last_recovery = {"cause": "exit", "code": "0", "time": "t"}
+	assert_str(Kiosk.recovery_text()).contains("ไม่ได้กดปุ่มปิดเกม")
+	Kiosk.last_recovery = {"cause": "start_failed", "time": "t"}
+	assert_str(Kiosk.recovery_text()).contains("เปิดเกมไม่สำเร็จ")
+	# A note the launcher couldn't finish still counts as one.
+	_write(RECOVERED, "garbage")
+	Kiosk.read_recovery()
+	assert_bool(Kiosk.has_recovery()).is_true()
+	assert_str(Kiosk.recovery_text()).contains("ไม่ทราบสาเหตุ")
+
+
+func test_restarts_in_the_last_day_are_counted_from_the_launcher_log() -> void:
+	assert_int(Kiosk.restarts_in_last_day()).is_equal(0)
+	var now := Time.get_unix_time_from_datetime_string(Time.get_datetime_string_from_system())
+	var recent := Time.get_datetime_string_from_unix_time(now - 3600, true)
+	var old := Time.get_datetime_string_from_unix_time(now - 2 * 86400, true)
+	_write(LAUNCHER_LOG, "\n".join(PackedStringArray([
+		"%s  Starting the game (start 1)." % recent,
+		"%s  Frozen: no heartbeat for 31 s (scene=Game). Ending the game." % recent,
+		"%s  The game exited (code frozen) after 95 s without the staff button; starting it again." % recent,
+		"%s  The game exited (code 1) after 5 s without the staff button; starting it again." % old,
+	])))
+	assert_int(Kiosk.restarts_in_last_day()).is_equal(1)
+
+
+func test_simulated_failures_are_read_from_the_command_line_only() -> void:
+	assert_dict(Kiosk.parse_simulation(PackedStringArray())).is_empty()
+	assert_dict(Kiosk.parse_simulation(PackedStringArray(["--simulate-freeze=20"]))).is_equal({"freeze": 20.0})
+	assert_dict(Kiosk.parse_simulation(PackedStringArray(["--other", "--simulate-crash=5"]))).is_equal({"crash": 5.0})
+	assert_dict(Kiosk.parse_simulation(PackedStringArray(["--simulate-freeze=soon"]))).is_empty()
+	# This test run was started without one.
+	assert_dict(Kiosk.simulate).is_empty()
+
+
+func test_the_launcher_watches_the_heartbeat_and_setup_passes_the_limit() -> void:
+	var launcher := FileAccess.get_file_as_string("res://deploy/kiosk/DarkSectorKiosk.ps1")
+	assert_str(launcher).contains("[int]$HangSeconds = 30")
+	assert_str(launcher).contains('"%s"' % Kiosk.HEARTBEAT_PATH.get_file())
+	assert_str(launcher).contains('"%s"' % Kiosk.RECOVERED_PATH.get_file())
+	# The log line the staff screen counts.
+	assert_str(launcher).contains("starting it again")
+	var setup := FileAccess.get_file_as_string("res://deploy/kiosk/setup-kiosk.ps1")
+	assert_str(setup).contains("-HangSeconds $HangSeconds")
+	assert_bool(ProjectSettings.get_setting("debug/file_logging/enable_file_logging.pc")).is_true()

@@ -68,9 +68,12 @@ This swaps the previous version back in. Running it again returns to the newer o
 | `sessions.csv` (and `.bak`) | One line per visitor run: time per screen, outcome, quiz score, difficulty. No names. The last 500 runs are kept. Opens in Excel. |
 | `leaderboard_audit.csv` (and `.bak`) | One line for every score deleted on the staff screen, every restore and every clear: time, action, name, score, scene reached, the row's date, rows left. It holds player names, because that is what a delete acts on. The last 2,000 lines are kept. Opens in Excel. |
 | `blocked_names.txt` | Only if staff made it: extra words the name filter refuses, on top of the list built into the game. See below. |
-| `launcher.log` | Written by the launcher: every start of the game, every exit with its code, and whether staff closed it. The last 1,000 lines are kept. |
+| `launcher.log` | Written by the launcher: every start of the game, every exit with its code, every freeze it ended, and whether staff closed it. The last 1,000 lines are kept. |
+| `heartbeat` | Rewritten by the game every 5 s (the time and the screen). The launcher restarts a game whose heartbeat is 30 s old. |
+| `recovered.txt` | Only after the launcher restarted a frozen or crashed game: when, why, the exit code and the screen. The title shows a ⚠ and the staff screen's system tab the reason until staff tap "รับทราบ", which deletes it. |
 | `staff_exit.flag` | Only for a moment: left by "ปิดเกม" so the launcher knows staff closed the game. The launcher deletes it. |
-| `logs\` | The engine's log files, for troubleshooting. |
+| `controls.cfg` | Only if staff made it: keyboard and gamepad bindings (see `KIOSK_SETUP.md`). |
+| `logs\` | The engine's log, one file per start, the last 10 kept: `godot.log` is the current or last run. Errors, a crash's reason and gamepads coming and going are in it. Send it with `launcher.log` after a freeze or a crash. |
 
 Every file is written safely: the new version goes to a temporary file, is read back and checked, and only then replaces the old one. A power cut or a full disk leaves the previous file whole.
 

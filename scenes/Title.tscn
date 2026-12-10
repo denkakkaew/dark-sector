@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/Title.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/SpaceBackdrop.tscn" id="2"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/TitleAstronaut.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/TitleAlien.tscn" id="9"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/warning.svg" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/MuteButton.tscn" id="11"]
 
 ; The Shade below: darkest behind the logo and the menu, nothing by the edges.
 [sub_resource type="Gradient" id="Gradient_shade"]
@@ -370,4 +371,14 @@ expand_mode = 1
 stretch_mode = 5
 
 ; Last, so it draws over everything when open. Hidden until SETTINGS is pressed.
+; MUTE (ticket 60): always on screen, top right, clear of the logo and the
+; alien. Muting lasts for the visitor's session; the idle reset undoes it.
+[node name="MuteButton" parent="." instance=ExtResource("11")]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -186.0
+offset_top = 24.0
+offset_right = -36.0
+offset_bottom = 80.0
+
 [node name="SettingsPanel" parent="." instance=ExtResource("7")]

@@ -38,6 +38,8 @@ var _held_for: float = 0.0
 ## elsewhere on the screen can't cancel a NUKE being held.
 const NOBODY := -1
 const MOUSE := -2
+## A key or a pad button (ticket 62).
+const ACTION := -3
 var _holder: int = NOBODY
 
 
@@ -72,6 +74,19 @@ func press() -> void:
 		return
 	_held = true
 	_held_for = 0.0
+
+
+## A key or a pad button down or up (ticket 62). It holds like a finger: NUKE
+## still needs its full second, and letting go early cancels. A finger already
+## holding keeps the hold.
+func hold_with_action(down: bool) -> void:
+	if down:
+		if _holder == NOBODY:
+			press()
+			if _held:
+				_holder = ACTION
+	elif _holder == ACTION:
+		release()
 
 
 ## It lifts: a hold not yet full is cancelled.

@@ -396,10 +396,9 @@ func _settle() -> void:
 		node.modulate.a = 1.0
 	for button in [_go_button, _close_button]:
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Debug builds only, so Enter can drive the dev loop; a kiosk never shows a
+	# Debug builds, or keys and a pad (ticket 62); a touch kiosk never shows a
 	# focus ring nobody asked for.
-	if OS.is_debug_build():
-		_go_button.grab_focus()
+	Controls.offer_focus(_go_button)
 
 
 func is_revealed() -> bool:

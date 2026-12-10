@@ -14,7 +14,8 @@
       - registers a scheduled task, "Dark Sector Kiosk", that runs the
         launcher (DarkSectorKiosk.ps1) hidden whenever -KioskUser signs in.
         The launcher waits for the screen, starts the game and starts it again
-        if it closes, unless staff closed it from the staff screen;
+        if it closes or freezes for -HangSeconds (30), unless staff closed it
+        from the staff screen;
       - sets sleep, hibernate and screen-off to never while on mains power, and
         the power button to shut down;
       - turns Windows' edge swipes off for every account (machine policy).
@@ -29,6 +30,9 @@
 param(
     [Parameter(Mandatory = $true)][string]$KioskUser,
     [string]$InstallDir = "C:\DarkSector",
+    # How long the game may go without a heartbeat before the launcher restarts
+    # it (ticket 61). 0 turns the freeze watchdog off. Run setup again to change.
+    [ValidateRange(0, 3600)][int]$HangSeconds = 30,
     [switch]$Remove
 )
 
@@ -69,7 +73,7 @@ if (-not (Test-Path $Launcher)) {
 # 1. The scheduled task: at logon of the kiosk account, the launcher, hidden,
 #    with no time limit, never two at once.
 $action = New-ScheduledTaskAction -Execute "powershell.exe" `
-    -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Launcher`"" `
+    -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Launcher`" -HangSeconds $HangSeconds" `
     -WorkingDirectory $InstallDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $KioskUser
 $principal = New-ScheduledTaskPrincipal -UserId $KioskUser -LogonType Interactive -RunLevel Limited
@@ -78,7 +82,7 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 if ($PSCmdlet.ShouldProcess($TaskName, "Register scheduled task (at logon of $KioskUser, runs $Launcher)")) {
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
         -Settings $settings -Description "Starts Dark Sector at logon and keeps it running (DarkSectorKiosk.ps1)." -Force | Out-Null
-    Write-Host "Scheduled task '$TaskName': runs the game at logon of $KioskUser."
+    Write-Host "Scheduled task '$TaskName': runs the game at logon of $KioskUser (freeze limit $HangSeconds s)."
 }
 
 # 2. Never sleep, hibernate or turn the screen off on mains power.

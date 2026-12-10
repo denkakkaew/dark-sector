@@ -57,13 +57,13 @@ func _ready() -> void:
 	_version.mouse_exited.connect(release_version)
 	_version.text = version_text()
 	Leaderboard.storage_changed.connect(_refresh_storage_warning)
+	Kiosk.attention_changed.connect(_refresh_storage_warning)
 	_refresh_storage_warning()
 	_refresh_sign_in()
-	# Focused so Enter and Space work in development. Not in a release build: on
-	# a touch kiosk the focus ring would sit on START forever as a second,
-	# meaningless highlight. It still appears the moment someone uses a key.
-	if OS.is_debug_build():
-		_start_button.grab_focus()
+	# Focused in development, and for keys or a pad (ticket 62). Not on a touch
+	# kiosk: the ring would sit on START forever as a second, meaningless
+	# highlight. Controls hands it over the moment someone uses a key or a pad.
+	Controls.offer_focus(_start_button)
 	_breathe_logo()
 
 
@@ -88,8 +88,14 @@ static func storage_needs_attention() -> bool:
 	return Leaderboard.needs_attention() or not SessionLog.storage_problem.is_empty()
 
 
+## True while anything wants staff (ticket 61): storage, or the kiosk having
+## restarted the game by itself (a freeze or a crash) since staff last looked.
+static func needs_attention() -> bool:
+	return storage_needs_attention() or Kiosk.has_recovery()
+
+
 func _refresh_storage_warning() -> void:
-	_storage_warning.visible = storage_needs_attention()
+	_storage_warning.visible = needs_attention()
 
 
 ## A finger (or the mouse) goes down on the version stamp.
@@ -186,8 +192,7 @@ func _on_settings_pressed() -> void:
 
 
 func _on_settings_closed() -> void:
-	if OS.is_debug_build():
-		_settings_button.grab_focus()
+	Controls.offer_focus(_settings_button)
 
 
 func _on_learn_pressed() -> void:

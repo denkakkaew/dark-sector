@@ -176,6 +176,11 @@ func _ready() -> void:
 
 	_build_controls()
 	_show_layer()
+	# A gamepad has no letters (ticket 62): while one is in use the on-screen
+	# keys take focus and A presses the one under it. Keys and touch type into
+	# the field, which keeps focus.
+	Controls.mode_changed.connect(_on_controls_mode)
+	_apply_key_focus()
 	_play_button.pressed.connect(_play)
 	_back_button.pressed.connect(_on_back_pressed)
 	_refresh_editing()
@@ -354,8 +359,10 @@ func _new_key(label: String, width_scale: float) -> Button:
 	key.custom_minimum_size = Vector2(
 		KEY_SIZE.x * width_scale + KEY_GAP * (width_scale - 1.0), KEY_SIZE.y)
 	# Never take focus: the field has to keep the caret so a hardware keyboard
-	# and the on-screen one can be used in the same sitting.
-	key.focus_mode = Control.FOCUS_NONE
+	# and the on-screen one can be used in the same sitting. The one exception
+	# is a gamepad, which can only type by moving focus over the keys
+	# (`_apply_key_focus`).
+	key.focus_mode = _key_focus_mode()
 	# Out of the automatic button click and onto a quieter, shorter one. A name
 	# is thirty taps; at the volume of a menu button that is a drum solo.
 	key.add_to_group(Audio.NO_CLICK_GROUP)
@@ -415,6 +422,54 @@ func _rebuild_keys(rows: Array) -> void:
 		Audio.play("ui_key", -6.0, 0.05)
 		backspace())
 	_keys.get_child(_keys.get_child_count() - 1).add_child(_backspace_key)
+
+
+func _key_focus_mode() -> Control.FocusMode:
+	return Control.FOCUS_ALL if Controls.mode == Controls.Mode.PAD else Control.FOCUS_NONE
+
+
+## Every on-screen key focusable for a pad, none otherwise. A pad picked up
+## while the field (or nothing) has focus starts on the first letter.
+func _apply_key_focus() -> void:
+	var focus := _key_focus_mode()
+	for key in all_keys():
+		key.focus_mode = focus
+	if focus == Control.FOCUS_ALL:
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused == null or focused == _name_field:
+			first_key().grab_focus()
+	else:
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused == null or (focused is Button and all_keys().has(focused)):
+			_name_field.grab_focus()
+
+
+func _on_controls_mode(_mode: int) -> void:
+	_apply_key_focus()
+
+
+## Every key of the on-screen keyboard: the letter rows, ⌫ and the control row.
+func all_keys() -> Array[Button]:
+	var keys: Array[Button] = []
+	for row in _keys.get_children():
+		for key in row.get_children():
+			if key is Button and not key.is_queued_for_deletion():
+				keys.append(key)
+	for key in _controls.get_children():
+		if key is Button:
+			keys.append(key)
+	return keys
+
+
+## The top row's first letter.
+func first_key() -> Button:
+	for row in _keys.get_children():
+		if row.is_queued_for_deletion():
+			continue
+		for key in row.get_children():
+			if key is Button:
+				return key
+	return null
 
 
 func _give_icon(key: Button, icon: Texture2D) -> void:

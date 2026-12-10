@@ -32,6 +32,9 @@ extends Node
 ## (`default_bus_layout.tres`). Godot's web export plays samples without bus
 ## effects, so those two apply to the Windows kiosk build.
 
+## Mute-all turned on or off (ticket 60): every MUTE control follows it.
+signal muted_changed(muted: bool)
+
 const SFX_PATH := "res://assets/audio/sfx/%s.wav"
 const MUSIC_PATH := "res://assets/audio/music/%s.wav"
 
@@ -359,7 +362,15 @@ func volume_fraction(bus_name: String) -> float:
 ## Everything off, from the settings panel. On Master, so it silences music and
 ## effects together without touching where either slider sits.
 func set_muted(muted: bool) -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), muted)
+	var bus := AudioServer.get_bus_index("Master")
+	if AudioServer.is_bus_mute(bus) == muted:
+		return
+	AudioServer.set_bus_mute(bus, muted)
+	muted_changed.emit(muted)
+
+
+func toggle_muted() -> void:
+	set_muted(not is_muted())
 
 
 func is_muted() -> bool:

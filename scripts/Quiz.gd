@@ -114,6 +114,8 @@ func _ready() -> void:
 	_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_next.focus_mode = Control.FOCUS_NONE
 	_next_hint.text = ""
+	# For keys and a pad (ticket 62): the first answer takes focus.
+	Controls.offer_focus(_answers.get_child(0))
 
 
 ## Before the answer: what each outcome is worth, in the meter's own words.
@@ -222,11 +224,11 @@ func _unlock_next() -> void:
 	_next.modulate.a = 1.0
 	_next.mouse_filter = Control.MOUSE_FILTER_STOP
 	_next_hint.text = "แตะเพื่อไปต่อ"
-	# Debug builds only, so Enter can drive the dev loop; a kiosk never shows a
-	# focus ring nobody asked for.
-	if OS.is_debug_build() and is_inside_tree():
-		_next.focus_mode = Control.FOCUS_ALL
-		_next.grab_focus()
+	# Focus only in a debug build or for keys and a pad (ticket 62): a touch
+	# kiosk never shows a focus ring nobody asked for.
+	_next.focus_mode = Control.FOCUS_ALL
+	if is_inside_tree():
+		Controls.offer_focus(_next)
 
 
 func _show_count(seconds: int) -> void:

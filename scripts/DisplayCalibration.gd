@@ -168,6 +168,7 @@ var _restore_armed: float = 0.0
 var _system_box: VBoxContainer
 var _system_lines: Label
 var _system_result: Label
+var _recovery_ack_button: Button
 var _close_button: Button
 var _close_armed: float = 0.0
 
@@ -481,6 +482,10 @@ func _build_system_box() -> void:
 	row.name = "Actions"
 	_close_button = _data_button("CloseButton", CLOSE_TEXT, press_close)
 	row.add_child(_close_button)
+	# The launcher's note after a restart nobody asked for (ticket 61).
+	_recovery_ack_button = _data_button("RecoveryAckButton", "รับทราบ", acknowledge_recovery)
+	_recovery_ack_button.visible = Kiosk.has_recovery()
+	row.add_child(_recovery_ack_button)
 	_system_box.add_child(row)
 	_system_result = _data_label(14, Color(0.8, 0.87, 1.0))
 	_system_result.name = "Result"
@@ -488,13 +493,27 @@ func _build_system_box() -> void:
 	$Controls/Box.add_child(_system_box)
 
 
-## The system tab's lines: the version, and what the settings above do.
+## The system tab's lines: the version, what the settings above do, and
+## (ticket 61) the last restart the kiosk made by itself and how many today.
 static func system_status_text() -> String:
-	return "\n".join(PackedStringArray([
-		"เวอร์ชัน %s" % load("res://scripts/Title.gd").version_text(),
+	var lines := PackedStringArray([
+		"เวอร์ชัน %s · เริ่มใหม่เองใน 24 ชม.: %d ครั้ง" % [
+			load("res://scripts/Title.gd").version_text(), Kiosk.restarts_in_last_day()],
 		"ทุกค่ามีผลทันที ไม่ต้องเปิดเกมใหม่ (ยกเว้นที่เขียนว่ามีผลเกมถัดไป)",
 		"ซ่อนลูกศรและเต็มจอเสมอ ทำงานเฉพาะเกมตัวจริง",
-	]))
+	])
+	if Kiosk.has_recovery():
+		lines.append(Kiosk.recovery_text())
+		lines.append("บันทึกอยู่ที่ launcher.log และ logs/godot.log ในโฟลเดอร์ข้อมูล")
+	return "\n".join(lines)
+
+
+## Staff have seen the restart note: it goes, and the title's ⚠ with it.
+func acknowledge_recovery() -> void:
+	Kiosk.acknowledge_recovery()
+	_recovery_ack_button.visible = false
+	_system_lines.text = system_status_text()
+	_system_result.text = "รับทราบแล้ว"
 
 
 ## CLOSE GAME takes two taps: the first arms it, the second within

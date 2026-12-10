@@ -34,7 +34,7 @@ func _hud(game: Node3D) -> Control:
 
 
 const BLOCKS: PackedStringArray = [
-	"TopBar/ScenePanel", "TopBar/EnergyMeter", "TopBar/ScorePanel", "TopBar/PauseButton",
+	"TopBar/ScenePanel", "TopBar/EnergyMeter", "TopBar/ScorePanel", "TopBar/MuteButton", "TopBar/PauseButton",
 	"TopBar/TimerPanel", "ComboPanel", "EnemiesPanel", "Items",
 ]
 

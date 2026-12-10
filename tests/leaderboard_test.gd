@@ -264,6 +264,24 @@ func test_a_save_cut_off_between_its_renames_loads_from_the_previous_copy() -> v
 	assert_array(_names(reloaded)).is_equal(["NOVA"])
 
 
+## Ticket 61: the game killed mid-write (a freeze the launcher ended, a crash)
+## leaves a half-written .tmp beside a good board. Loading ignores it, and the
+## next save writes over it.
+func test_a_half_written_temp_file_from_a_killed_save_is_ignored_then_replaced() -> void:
+	var board := _make_board()
+	board.record(_run("NOVA", 12300))
+	_write(TEST_PATH + ".tmp", "{\"format\": 2, \"entr")
+	var reloaded := _make_board()
+	reloaded.load_board()
+	assert_array(_names(reloaded)).is_equal(["NOVA"])
+	assert_str(reloaded.load_notice).is_empty()
+	reloaded.record(_run("ARIA", 9850))
+	assert_bool(FileAccess.file_exists(TEST_PATH + ".tmp")).is_false()
+	var again := _make_board()
+	again.load_board()
+	assert_array(_names(again)).is_equal(["NOVA", "ARIA"])
+
+
 func test_a_failed_save_keeps_every_score_and_tells_staff() -> void:
 	var board := _make_board()
 	board.record(_run("NOVA", 12300))

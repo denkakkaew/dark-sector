@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/MuteButton.gd" id="1"]
+[ext_resource type="Theme" path="res://assets/ui/menu_theme.tres" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/speaker.svg" id="3"]
+
+; The always-visible MUTE (ticket 60). It carries the menu theme itself, so
+; the battle's HUD, which has no theme, can host it too. The icon has a fixed
+; width rather than expand_icon, which shrank it to a dot beside the longer
+; muted word in the battle's narrower button.
+[node name="MuteButton" type="Button"]
+custom_minimum_size = Vector2(150, 56)
+offset_right = 150.0
+offset_bottom = 56.0
+theme = ExtResource("2")
+theme_type_variation = &"MenuPill"
+theme_override_font_sizes/font_size = 22
+theme_override_constants/icon_max_width = 34
+theme_override_constants/h_separation = 8
+toggle_mode = true
+text = "เสียง"
+icon = ExtResource("3")
+script = ExtResource("1")

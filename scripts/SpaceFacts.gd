@@ -51,8 +51,7 @@ func _ready() -> void:
 	_back.pressed.connect(_on_back_pressed)
 
 	show_destination(SceneRouter.space_facts_start)
-	if OS.is_debug_build():
-		_next.grab_focus()
+	Controls.offer_focus(_next)
 
 
 ## Switch to a destination's facts, starting from its first.

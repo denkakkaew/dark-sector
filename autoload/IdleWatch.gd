@@ -58,13 +58,22 @@ func _ready() -> void:
 	_build_warning()
 
 
-func _input(_event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	# Purely an observer: the event is never marked handled, so gameplay,
 	# buttons and the sign-in keyboard all see it exactly as before.
+	if is_noise(event):
+		return
 	_idle_time = 0.0
 	_title_reset_done = false
 	if _layer.visible:
 		_layer.hide()
+
+
+## Input that isn't a person (ticket 62): a gamepad stick resting inside its
+## deadzone. A worn stick drifts and reports a trickle of tiny motions, which
+## would otherwise hold off the idle reset forever.
+func is_noise(event: InputEvent) -> bool:
+	return event is InputEventJoypadMotion and absf(event.axis_value) <= Controls.deadzone()
 
 
 func _process(delta: float) -> void:

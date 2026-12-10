@@ -7,7 +7,8 @@ to it and prints that to deploy/OPERATOR_MANUAL.pdf (A4) with Microsoft Edge in
 headless mode. Python standard library only. The Markdown is the small subset
 the manual uses: headings, paragraphs, bulleted and numbered lists (one level
 of nesting), images on a line of their own (the alt text is the caption), a
-"> " note box, **bold** and `code`.
+"> " note box, a "| a | b |" table (header row, "|---|" rule, body rows),
+**bold** and `code`.
 
 The text is set in the game's own Noto Sans Thai (assets/font), so the PDF
 looks the same on any PC; symbols it lacks (the warning sign, the arrows) fall
@@ -50,7 +51,14 @@ figcaption { font-size: 9.5pt; color: #444; margin-top: 2pt; }
 .note { border: 1.5pt solid #d9a400; background: #fff7d6; border-radius: 4pt;
         padding: 6pt 10pt; margin: 8pt 0 10pt; page-break-inside: avoid; }
 code { font-family: Consolas, monospace; font-size: 9.5pt; background: #eee; padding: 0 2pt; }
+table { border-collapse: collapse; margin: 6pt 0 10pt; page-break-inside: avoid; font-size: 10.5pt; }
+th, td { border: 0.75pt solid #999; padding: 2pt 7pt; text-align: left; vertical-align: top; }
+th { background: #e6edf7; color: #12305e; }
 """
+
+
+def table_cells(line):
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
 def inline(text):
@@ -96,6 +104,19 @@ def blocks_to_html(lines):
                 note.append(re.sub(r"^\s*>\s?", "", lines[i].rstrip("\n")))
                 i += 1
             out.append('<div class="note">%s</div>' % blocks_to_html(note))
+            continue
+        if stripped.startswith("|"):
+            flush_paragraph()
+            close_lists()
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rows.append(lines[i])
+                i += 1
+            body = [r for r in rows[1:] if not re.match(r"\s*\|[\s|:-]+\|\s*$", r)]
+            out.append("<table><tr>%s</tr>%s</table>" % (
+                "".join("<th>%s</th>" % inline(c) for c in table_cells(rows[0])),
+                "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % inline(c) for c in table_cells(r))
+                        for r in body)))
             continue
         heading = re.match(r"(#{1,3})\s+(.*)", stripped)
         if heading:

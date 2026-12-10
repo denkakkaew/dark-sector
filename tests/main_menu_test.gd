@@ -19,6 +19,7 @@ const MENU_BUTTONS: PackedStringArray = [
 	"Layout/Column/Menu/SettingsButton",
 	"Tiles/LearnButton",
 	"Tiles/RankButton",
+	"MuteButton",
 ]
 const SETTINGS_BUTTONS: PackedStringArray = [
 	"Center/Card/Box/MuteButton",

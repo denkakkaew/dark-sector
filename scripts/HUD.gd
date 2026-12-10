@@ -37,6 +37,9 @@ const EXIT_TEXT := "กลับหน้าแรก"
 const EXIT_ARMED_TEXT := "ยืนยัน · ออก"
 
 ## The three item buttons: kind, Thai name, colour, icon.
+## Each item's key and pad action (ticket 62).
+const ITEM_ACTIONS := {"shield": "item_shield", "boost": "item_boost", "nuke": "item_nuke"}
+
 const ITEMS := [
 	["shield", "โล่", Color(0.16, 0.5, 0.98), preload("res://assets/ui/icons/item_shield.svg")],
 	["boost", "ยิงรัว", Color(0.2, 0.72, 0.28), preload("res://assets/ui/icons/item_boost.svg")],
@@ -160,13 +163,31 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Esc pauses and resumes too, for development at a keyboard.
-	if event.is_action_pressed("ui_cancel"):
+	# Keys and a pad (ticket 62): `pause` (Esc, P, Start) pauses and resumes;
+	# in the pause menu `ui_cancel` (Esc, B) resumes too.
+	if event.is_action_pressed("pause") or (is_paused() and event.is_action_pressed("ui_cancel")):
 		if is_paused():
 			press_resume()
 		else:
 			press_pause()
 		get_viewport().set_input_as_handled()
+		return
+	if not _items_live():
+		return
+	for kind in ITEM_ACTIONS:
+		var action: String = ITEM_ACTIONS[kind]
+		if event.is_action_pressed(action, false, true):
+			_item_buttons[kind].hold_with_action(true)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_released(action, true):
+			_item_buttons[kind].hold_with_action(false)
+			get_viewport().set_input_as_handled()
+
+
+## Items only take keys while the battle is running and not paused or ended.
+func _items_live() -> bool:
+	return GameState.scene_running and not is_paused() \
+		and not _game_over_panel.visible and not _cleared_panel.visible
 
 
 # ---- Items (tickets 25-27, 44) ---------------------------------------------------
@@ -362,7 +383,11 @@ func press_pause() -> void:
 	if is_paused() or _game_over_panel.visible or _cleared_panel.visible or not GameState.scene_running:
 		return
 	_disarm_exit()
+	# A key-held NUKE lets go too: its release would arrive while paused.
+	for button in _item_buttons.values():
+		button.hold_with_action(false)
 	_pause_panel.show()
+	Controls.offer_focus(_resume_button)
 	get_tree().paused = true
 	paused_changed.emit(true)
 
@@ -425,7 +450,7 @@ func _on_game_over() -> void:
 	Audio.play_music("menu")
 	Audio.play("game_over")
 	_game_over_panel.show()
-	_retry_button.grab_focus()
+	Controls.offer_focus(_retry_button)
 	# Freezes the battle behind the card; this node is PROCESS_MODE_ALWAYS.
 	get_tree().paused = true
 
@@ -460,7 +485,7 @@ func _on_scene_cleared(index: int, timed_out: bool) -> void:
 		GameState.quiz_correct_count, GameState.quiz_total_count,
 	]
 	_cleared_panel.show()
-	_continue_button.grab_focus()
+	Controls.offer_focus(_continue_button)
 	get_tree().paused = true
 
 

@@ -94,6 +94,9 @@ func _ready() -> void:
 	GameState.leak_blocked.connect(_on_leak_blocked)
 	_hud.item_requested.connect(use_item)
 	_hud.paused_changed.connect(_on_paused_changed)
+	# Picking up the keyboard or a pad mid-battle (ticket 62) lets go of any
+	# finger still recorded, so nothing is left firing.
+	Controls.mode_changed.connect(_on_controls_mode)
 	_base_fire_cooldown = _turret.fire_cooldown
 	_build_shield_bubble()
 	# Both ways a scene ends pause the tree behind a card, which would strand the
@@ -167,6 +170,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		_reticle_screen_pos = _fingers[_fingers.keys()[-1]]
 
 
+## Keys or a stick (ticket 62) move the crosshair at `Controls.aim_speed()`
+## canvas pixels a second; a stick part-way moves it part-speed. A finger down
+## always wins, so a touch never fights a resting thumb.
+func steer_aim(delta: float) -> void:
+	if not _fingers.is_empty():
+		return
+	var push := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	if push != Vector2.ZERO:
+		_reticle_screen_pos = _on_canvas(_reticle_screen_pos + push * Controls.aim_speed() * delta)
+
+
+func _on_controls_mode(_mode: int) -> void:
+	release_all()
+
+
+## Where the crosshair is, in canvas pixels.
+func aim_point() -> Vector2:
+	return _reticle_screen_pos
+
+
 ## Inside the game's 1152x648 canvas: a touch on the letterbox bars aims at the
 ## nearest edge, never off into nothing.
 func _on_canvas(at: Vector2) -> Vector2:
@@ -179,7 +202,7 @@ func aim_finger() -> int:
 
 
 ## Whether the turret should be firing: any finger on the play area, the mouse
-## button, or Space.
+## button, or the `fire` action (Space, a pad's A or right trigger).
 func is_firing() -> bool:
 	return not _fingers.is_empty() or _pointer_held or Input.is_action_pressed("fire")
 
@@ -196,11 +219,13 @@ func _notification(what: int) -> void:
 		release_all()
 
 func _process(delta: float) -> void:
+	steer_aim(delta)
 	_update_aim()
 	_reticle.reticle_pos = _reticle_screen_pos
 	# The crosshair only while something is aiming (ticket 36): a finger down,
-	# or the mouse in use at a desk. Between shots the field is clear.
-	_reticle.visible = not _fingers.is_empty() or _mouse_seen
+	# the mouse in use at a desk, or keys or a pad (which have nothing else to
+	# show where they point). Between touches the field is clear.
+	_reticle.visible = not _fingers.is_empty() or _mouse_seen or Controls.uses_focus()
 	_reticle.firing = is_firing()
 	# Held rather than tapped: a wave is twenty-odd ships and asking an 8-year-old
 	# to tap once per shot turns the game into a tapping contest. `try_fire()`
